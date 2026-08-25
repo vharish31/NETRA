@@ -1,22 +1,35 @@
 import React, { useState, useEffect } from 'react';
 import { useInvestigationStore } from '../store/useInvestigationStore';
 import { FullscreenMapModal } from '../components/geo/FullscreenMapModal';
+import { TacticalMapLayersPanel, type MapLayerState } from '../components/geo/TacticalMapLayersPanel';
+import { TacticalTimeFilterPanel } from '../components/geo/TacticalTimeFilterPanel';
+import { TacticalMapLegendPanel } from '../components/geo/TacticalMapLegendPanel';
+import { WaypointInspectorModal } from '../components/geo/WaypointInspectorModal';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, useMap } from 'react-leaflet';
+import type { GeoEvent } from '../types/investigation';
 import {
-  Search,
   Maximize2,
+  Compass,
+  Crosshair,
+  Plus,
+  Minus,
   Globe,
-  Building2,
+  Navigation,
+  MapPin,
+  TrendingUp,
+  Radio,
+  Car,
+  Activity,
+  Layers,
 } from 'lucide-react';
 import L from 'leaflet';
 
-// Helper component to center and invalidate map size for smooth 100% viewport zoom
 const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
   const map = useMap();
   useEffect(() => {
     map.invalidateSize();
-    const timer1 = setTimeout(() => map.invalidateSize(), 100);
-    const timer2 = setTimeout(() => map.invalidateSize(), 300);
+    const timer1 = setTimeout(() => map.invalidateSize(), 50);
+    const timer2 = setTimeout(() => map.invalidateSize(), 200);
     map.setView(center, zoom);
     return () => {
       clearTimeout(timer1);
@@ -29,269 +42,506 @@ const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ c
 export const GeoPage: React.FC = () => {
   const {
     geoState,
-    setGeoSearchQuery,
-    setGeoSelectedMarker,
     setFullscreenMapOpen,
     setSelectedItem,
   } = useInvestigationStore();
 
-  const [activeDomainFilter, setActiveDomainFilter] = useState<'ALL' | 'CDR' | 'IPDR' | 'FINANCIAL' | 'SOCIAL' | 'HIGH_PRIORITY'>('ALL');
+  // Layer Checkbox Toggle States
+  const [layers, setLayers] = useState<MapLayerState>({
+    crimeScene: true,
+    cellTowers: true,
+    deviceLocations: true,
+    bankTransactions: true,
+    ipActivity: true,
+    movementPath: true,
+    heatMap: true,
+    vehicleAnpr: true,
+    socialEvents: true,
+  });
 
-  // Full India map center and zoom for embedded view
-  const indiaCenter: [number, number] = [22.5937, 78.9629];
-  const indiaZoom = 5;
+  // Selected GeoEvent for Inspector Modal
+  const [selectedGeoEvent, setSelectedGeoEvent] = useState<GeoEvent | null>(null);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFullscreenMapOpen(true);
+  // Map View State: Default Initial View centered & zoomed on Chandigarh Sector 17
+  const CHANDIGARH_CENTER: [number, number] = [30.7333, 76.7794];
+
+  const [mapZoom, setMapZoom] = useState<number>(12);
+  const [mapCenter, setMapCenter] = useState<[number, number]>(CHANDIGARH_CENTER);
+
+  const toggleLayer = (layerKey: keyof MapLayerState) => {
+    setLayers((prev) => ({ ...prev, [layerKey]: !prev[layerKey] }));
   };
 
-  // Custom DivIcon Builder
-  const createCustomIcon = (label: string, category: 'DIGITAL' | 'FINANCIAL' | 'EVENT' | 'HIGH_PRIORITY', isSelected: boolean) => {
-    let borderColor = '#00D9FF';
-    let pulseClass = '';
+  // Full India GeoEvents Dataset (Chandigarh Tricity origin -> Noida -> Mumbai -> Bengaluru -> Jamtara)
+  const geoEvents: GeoEvent[] = [
+    // Chandigarh Tricity Core Nodes
+    {
+      id: 'GEO-EV-01',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'CRIME_SCENE',
+      latitude: 30.7333,
+      longitude: 76.7794,
+      locationName: 'Crime Scene — Sector 17 Cyber Cell Zone, Chandigarh',
+      timestamp: '21/05/2025 14:35',
+      sourceType: 'POLICE_FIR',
+      sourceId: 'CHD-FIR-0047',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { details: 'Initial cyber intrusion burst & call exfiltration origin' },
+    },
+    {
+      id: 'GEO-EV-02',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'CELL_TOWER',
+      latitude: 30.7480,
+      longitude: 76.7620,
+      locationName: 'Cell Tower CT-1440 Sector 11, Chandigarh',
+      timestamp: '21/05/2025 14:47',
+      sourceType: 'CDR_INTERCEPT',
+      sourceId: 'EVIDENCE-CDR-00182',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { towerId: 'CT-1440', signalStrength: '-68 dBm' },
+    },
+    {
+      id: 'GEO-EV-03',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'DEVICE',
+      latitude: 30.7380,
+      longitude: 76.7880,
+      locationName: 'Device DVC-8841 Active Session, Sector 17',
+      timestamp: '21/05/2025 15:05',
+      sourceType: 'IPDR_LOG',
+      sourceId: 'EVIDENCE-IPDR-00419',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { deviceId: 'DVC-8841', mac: '4A:89:C2:11:00:17' },
+    },
+    {
+      id: 'GEO-EV-04',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'VEHICLE',
+      latitude: 30.6425,
+      longitude: 76.8173,
+      locationName: 'Zirakpur Highway Toll Plaza (NH-152)',
+      timestamp: '21/05/2025 15:25',
+      sourceType: 'ANPR_CAMERA',
+      sourceId: 'EVIDENCE-ANPR-00412',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { registration: 'CH01CD2707', speed: '84 km/h' },
+    },
+    {
+      id: 'GEO-EV-05',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'BANK_TRANSACTION',
+      latitude: 30.3600,
+      longitude: 76.8483,
+      locationName: 'PNB ATM Cash Withdrawal, Ambala Cantt',
+      timestamp: '21/05/2025 16:10',
+      sourceType: 'ATM_TRANSACTION',
+      sourceId: 'EVIDENCE-FIN-00941',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { amount: '₹20,000', bank: 'PNB Ambala' },
+    },
+    // National India Nodes
+    {
+      id: 'GEO-EV-06',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'IP_ACTIVITY',
+      latitude: 28.6280,
+      longitude: 77.3649,
+      locationName: 'Noida Sector 62 Cyber Park, NCR',
+      timestamp: '21/05/2025 18:30',
+      sourceType: 'IPDR_GATEWAY',
+      sourceId: 'EVIDENCE-IPDR-00419',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { ip: '198.51.100.17', payload: '46.6 MB TLS Exfiltration' },
+    },
+    {
+      id: 'GEO-EV-07',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'LATEST_LOCATION',
+      latitude: 19.0760,
+      longitude: 72.8777,
+      locationName: 'BKC Financial District, Mumbai (Current Suspect Location)',
+      timestamp: '22/05/2025 23:59',
+      sourceType: 'HOTEL_CHECKIN',
+      sourceId: 'EVIDENCE-HOTEL-008',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { alias: 'Atlas Wraith', status: 'LIVE SIGNAL LOCKED' },
+    },
+    {
+      id: 'GEO-EV-08',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'DEVICE',
+      latitude: 12.9716,
+      longitude: 77.5946,
+      locationName: 'Bengaluru IT Hub Gateway Proxy',
+      timestamp: '22/05/2025 08:15',
+      sourceType: 'IP_PROXY',
+      sourceId: 'EVIDENCE-BLR-001',
+      confidence: 'MEDIUM',
+      verificationStatus: 'CONFIRMED',
+      metadata: { ip: '103.21.244.1' },
+    },
+    {
+      id: 'GEO-EV-09',
+      caseId: 'CHD-POLICE-2026-0047',
+      entityId: 'SUSPECT-NODE-17',
+      eventType: 'CRIME_SCENE',
+      latitude: 23.9628,
+      longitude: 86.8016,
+      locationName: 'Jamtara Phishing Cluster Origin',
+      timestamp: '20/05/2025 10:00',
+      sourceType: 'CYBER_HUB',
+      sourceId: 'EVIDENCE-JAM-002',
+      confidence: 'HIGH',
+      verificationStatus: 'CONFIRMED',
+      metadata: { role: 'Phishing Source' },
+    },
+  ];
 
-    if (category === 'HIGH_PRIORITY') {
-      borderColor = '#FF3B4E';
-      pulseClass = 'animate-ping';
-    } else if (category === 'FINANCIAL') {
-      borderColor = '#FFB020';
-    } else if (category === 'EVENT') {
-      borderColor = '#147DFF';
+  // Custom Markers
+  const createCustomIcon = (evt: GeoEvent) => {
+    let color = '#20C8F4';
+    let iconSymbol = '📍';
+
+    if (evt.eventType === 'CRIME_SCENE') {
+      color = '#FF3B4E';
+      iconSymbol = '🔴';
+    } else if (evt.eventType === 'CELL_TOWER') {
+      color = '#19D3C5';
+      iconSymbol = '🟢';
+    } else if (evt.eventType === 'DEVICE') {
+      color = '#20C8F4';
+      iconSymbol = '🔵';
+    } else if (evt.eventType === 'BANK_TRANSACTION') {
+      color = '#FFB020';
+      iconSymbol = '🟠';
+    } else if (evt.eventType === 'IP_ACTIVITY') {
+      color = '#7867F5';
+      iconSymbol = '🟣';
+    } else if (evt.eventType === 'VEHICLE') {
+      color = '#2388FF';
+      iconSymbol = '🚘';
+    } else if (evt.eventType === 'LATEST_LOCATION') {
+      color = '#20C8F4';
+      iconSymbol = '🎯';
     }
-
-    const selectedRing = isSelected ? `box-shadow: 0 0 15px ${borderColor}; border-width: 2px; transform: scale(1.15);` : '';
 
     return L.divIcon({
       className: 'custom-leaflet-marker',
       html: `
         <div style="position: relative; display: flex; items-center; justify-content: center;">
-          ${category === 'HIGH_PRIORITY' ? `<div style="position: absolute; width: 28px; height: 28px; border-radius: 4px; border: 1px solid #FF3B4E; opacity: 0.6;" class="${pulseClass}"></div>` : ''}
-          <div style="background: #060B14; border: 1px solid ${borderColor}; ${selectedRing} padding: 2px 6px; border-radius: 4px; color: #F1F5F9; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: bold; white-space: nowrap; display: flex; items-center; gap: 4px; backdrop-filter: blur(4px);">
-            <span style="width: 6px; height: 6px; border-radius: 50%; background: ${borderColor};"></span>
-            ${label}
+          ${evt.eventType === 'CRIME_SCENE' || evt.eventType === 'LATEST_LOCATION' ? `<div style="position: absolute; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid ${color}; opacity: 0.6;" class="animate-ping"></div>` : ''}
+          <div style="background: rgba(10, 20, 36, 0.92); border: 1.5px solid ${color}; padding: 4px 9px; border-radius: 8px; color: #F1F5F9; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: bold; white-space: nowrap; display: flex; items-center; gap: 6px; backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.8);">
+            <span style="font-size: 11px;">${iconSymbol}</span>
+            <div style="display: flex; flex-direction: column;">
+              <span style="color: #F1F5F9; font-size: 9px; line-height: 1.1;">${evt.locationName.split(',')[0]}</span>
+              <span style="color: #94A3B8; font-size: 8px; line-height: 1.1;">${evt.timestamp}</span>
+            </div>
           </div>
         </div>
       `,
-      iconSize: [80, 24],
-      iconAnchor: [40, 12],
+      iconSize: [130, 32],
+      iconAnchor: [65, 16],
     });
   };
 
-  const indianMarkers = [
-    {
-      id: 'NODE-17',
-      label: 'Chandigarh Sector 17 (Node 17)',
-      lat: 30.7333,
-      lng: 76.7794,
-      category: 'HIGH_PRIORITY' as const,
-      domain: 'HIGH_PRIORITY',
-      details: 'Sector 17 Cyber Crime Cell Zone • Unknown Node 17',
-      riskScore: 94,
-    },
-    {
-      id: 'MUMBAI-CELL',
-      label: 'Mumbai BKC Escrow Node',
-      lat: 19.0760,
-      lng: 72.8777,
-      category: 'FINANCIAL' as const,
-      domain: 'FINANCIAL',
-      details: 'BKC Financial Escrow Routing Node',
-      riskScore: 92,
-    },
-    {
-      id: 'BLR-NODE',
-      label: 'Bengaluru IP Node',
-      lat: 12.9716,
-      lng: 77.5946,
-      category: 'DIGITAL' as const,
-      domain: 'IPDR',
-      details: '198.51.100.17 TLS Exfiltration Gateway',
-      riskScore: 96,
-    },
-    {
-      id: 'MOHALI-NODE',
-      label: 'Mohali Phase 7 Node',
-      lat: 30.7046,
-      lng: 76.7179,
-      category: 'FINANCIAL' as const,
-      domain: 'FINANCIAL',
-      details: 'PNB Originating Transfer Node • Mohali Phase 7',
-      riskScore: 82,
-    },
-    {
-      id: 'PANCHKULA-CELL',
-      label: 'Panchkula Sector 5 Node',
-      lat: 30.6942,
-      lng: 76.8606,
-      category: 'EVENT' as const,
-      domain: 'CDR',
-      details: 'Dispersal Mule Node • Panchkula Sector 5',
-      riskScore: 78,
-    },
-    {
-      id: 'JAMTARA-FRAUD',
-      label: 'Jamtara Cluster',
-      lat: 23.9628,
-      lng: 86.8016,
-      category: 'HIGH_PRIORITY' as const,
-      domain: 'HIGH_PRIORITY',
-      details: 'Flagged Phishing Source Cluster',
-      riskScore: 98,
-    },
+  // National India Movement Path Polylines
+  const confirmedPath: [number, number][] = [
+    [geoEvents[0].latitude, geoEvents[0].longitude],
+    [geoEvents[1].latitude, geoEvents[1].longitude],
+    [geoEvents[2].latitude, geoEvents[2].longitude],
+    [geoEvents[3].latitude, geoEvents[3].longitude],
+    [geoEvents[4].latitude, geoEvents[4].longitude],
   ];
 
-  const filteredMarkers = indianMarkers.filter(
-    (m) => activeDomainFilter === 'ALL' || m.domain === activeDomainFilter
-  );
-
-  const nationalConnections = [
-    { id: 'PATH-CHD-MUM', from: [30.7333, 76.7794], to: [19.0760, 72.8777], color: '#FFB020', dashArray: '6, 6' },
-    { id: 'PATH-CHD-BLR', from: [30.7333, 76.7794], to: [12.9716, 77.5946], color: '#00D9FF', dashArray: '4, 4' },
-    { id: 'PATH-MOH-CHD', from: [30.7046, 76.7179], to: [30.7333, 76.7794], color: '#19C37D', dashArray: undefined },
-    { id: 'PATH-CHD-PAN', from: [30.7333, 76.7794], to: [30.6942, 76.8606], color: '#7C5CFF', dashArray: '4, 4' },
-    { id: 'PATH-CHD-JAM', from: [30.7333, 76.7794], to: [23.9628, 86.8016], color: '#FF3B4E', dashArray: '6, 6' },
+  const possiblePath: [number, number][] = [
+    [geoEvents[4].latitude, geoEvents[4].longitude],
+    [geoEvents[5].latitude, geoEvents[5].longitude],
+    [geoEvents[6].latitude, geoEvents[6].longitude],
   ];
 
-  const handleMarkerClick = (m: typeof indianMarkers[0]) => {
-    setGeoSelectedMarker(m.id);
-    setSelectedItem({
-      type: 'LOCATION',
-      data: { name: m.label, lat: m.lat, lng: m.lng, entities: [m.id], evidenceIds: ['EVIDENCE-GEO-00055'] },
-    });
-    setFullscreenMapOpen(true);
-  };
+  const inferredPath: [number, number][] = [
+    [geoEvents[8].latitude, geoEvents[8].longitude],
+    [geoEvents[0].latitude, geoEvents[0].longitude],
+    [geoEvents[7].latitude, geoEvents[7].longitude],
+  ];
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto font-mono text-xs select-none relative">
-      {/* Fullscreen Map Modal Popup */}
+    <div className="space-y-6 max-w-7xl mx-auto font-mono text-xs select-none pb-10 animate-fade-in-up">
+      {/* Fullscreen Map Portal */}
       <FullscreenMapModal />
 
-      {/* Header Bar */}
-      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg flex flex-col md:flex-row justify-between md:items-center gap-4 shadow-md">
-        <div>
-          <div className="flex items-center gap-2 text-[#00D9FF] font-bold uppercase tracking-wider">
-            <Building2 className="w-4 h-4 text-[#147DFF]" /> CHANDIGARH POLICE CYBER CRIME CELL — GEO MAP
+      {/* Inspector Modal */}
+      <WaypointInspectorModal
+        event={selectedGeoEvent}
+        onClose={() => setSelectedGeoEvent(null)}
+        onFocusMap={(lat, lng) => {
+          setMapCenter([lat, lng]);
+          setMapZoom(14);
+        }}
+      />
+
+      {/* =========================================================
+         HERO COMMAND BAR HEADER
+         ========================================================= */}
+      <div className="bg-gradient-to-r from-[#0A1424] via-[#0D1B2E] to-[#050B14] border border-[#20C8F4]/30 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+        {/* Glowing Background Radial Atmosphere */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[#20C8F4]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-[#2388FF]/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row justify-between lg:items-center gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#20C8F4]/20 via-[#0A1424] to-[#2388FF]/20 border border-[#20C8F4] flex items-center justify-center text-[#20C8F4] shadow-lg shadow-[#20C8F4]/20">
+                <Globe className="w-5 h-5 drop-shadow-[0_0_8px_rgba(32,200,244,0.7)]" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-extrabold text-slate-100 tracking-wider uppercase font-mono">
+                    GEOSPATIAL & MOVEMENT INTELLIGENCE COMMAND CENTER
+                  </h1>
+                  <span className="bg-[#20C8F4]/15 border border-[#20C8F4]/40 text-[#20C8F4] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#20C8F4] animate-ping" /> LIVE TACTICAL GIS
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 font-sans mt-0.5 max-w-3xl">
+                  Real-time GPS waypoint tracking, cell-site triangulations, vehicle ANPR hits, and cross-state suspect movement trajectory analysis.
+                </p>
+              </div>
+            </div>
           </div>
-          <p className="text-slate-400 font-sans text-xs mt-0.5">
-            Click anywhere on the map to open the full-screen Indian cybercrime intelligence popup modal with smooth 100% viewport zoom.
-          </p>
-        </div>
 
-        {/* Location Search & Fullscreen Trigger */}
-        <div className="flex items-center gap-2">
-          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5" />
-            <input
-              type="text"
-              value={geoState.searchQuery}
-              onChange={(e) => setGeoSearchQuery(e.target.value)}
-              placeholder="Search region (Sector 17, Sector 35, Mohali)..."
-              className="bg-[#060B14] border border-[#162032] focus:border-[#00D9FF] rounded pl-8 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 outline-none w-72"
-            />
-          </form>
-
-          <button
-            onClick={() => setFullscreenMapOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#147DFF] hover:bg-[#147DFF]/90 text-white font-bold rounded transition-all shadow-lg shadow-[#147DFF]/20 cursor-pointer"
-            title="Open Full Map of India in Pop Up Full Screen Mode"
-          >
-            <Maximize2 className="w-3.5 h-3.5" /> Open Fullscreen Map Popup
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              onClick={() => setFullscreenMapOpen(true)}
+              className="py-2.5 px-4 bg-gradient-to-r from-[#20C8F4]/20 via-[#20C8F4]/10 to-transparent hover:from-[#20C8F4]/30 border border-[#20C8F4]/50 hover:border-[#20C8F4] text-[#20C8F4] rounded-xl font-bold font-mono text-xs flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-[#20C8F4]/10"
+            >
+              <Maximize2 className="w-4 h-4" /> Fullscreen Map Canvas
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Domain Filters & Tactical HUD Bar */}
-      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg space-y-3 shadow-md">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-3 border-b border-[#162032]">
-          {/* Domain Filter Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-slate-400 font-bold mr-1">CHANDIGARH FILTERS:</span>
-            {(['ALL', 'CDR', 'IPDR', 'FINANCIAL', 'SOCIAL', 'HIGH_PRIORITY'] as const).map((filter) => (
-              <button
-                key={filter}
-                onClick={() => setActiveDomainFilter(filter)}
-                className={`px-2.5 py-1 rounded text-[10px] font-bold border transition-all ${
-                  activeDomainFilter === filter
-                    ? 'bg-[#147DFF] text-white border-[#147DFF]'
-                    : 'bg-[#060B14] text-slate-400 border-[#162032] hover:bg-[#101A2B]'
-                }`}
-              >
-                {filter.replace('_', ' ')}
-              </button>
-            ))}
+      {/* =========================================================
+         TOP 4 KPI SUMMARY METRICS CARDS
+         ========================================================= */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Total Waypoints */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#20C8F4]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>TRACKED WAYPOINTS</span>
+            <MapPin className="w-4 h-4 text-[#20C8F4]" />
           </div>
-
-          {/* Tactical Overlay HUD Bar */}
-          <div className="flex items-center gap-4 text-[10px] text-slate-400 bg-[#060B14] px-3 py-1.5 rounded border border-[#162032]">
-            <div>TRICITY NODES: <span className="text-[#00D9FF] font-bold">06 METROS</span></div>
-            <div>CONNECTIONS: <span className="text-[#7C5CFF] font-bold">05 PATHS</span></div>
-            <div>JURISDICTION: <span className="text-[#FFB020] font-bold">CHANDIGARH POLICE</span></div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-2xl font-extrabold text-slate-100 font-mono">9 NODES</div>
+            <div className="text-[10px] text-[#19D3C5] font-sans font-semibold flex items-center gap-1">
+              <TrendingUp className="w-3 h-3" /> LIVE TRACK
+            </div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            Chandigarh → NCR → Mumbai corridor
           </div>
         </div>
 
-        {/* Embedded Leaflet CartoDB Map Container - Clicking triggers Full Indian Map Popup */}
-        <div
-          onClick={() => setFullscreenMapOpen(true)}
-          className="w-full h-[480px] rounded-lg overflow-hidden border border-[#162032] relative cursor-pointer group bg-[#060B14]"
-        >
-          <div className="absolute top-3 right-3 bg-[#060B14]/90 border border-[#147DFF] px-3.5 py-1.5 rounded text-xs text-[#00D9FF] z-20 font-bold group-hover:bg-[#147DFF] group-hover:text-white transition-all shadow-xl">
-            Click Map for Full India Fullscreen Popup ⤢
+        {/* KPI 2: Current Suspect Location */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#FF3B4E]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>LIVE SIGNAL LOCK</span>
+            <Radio className="w-4 h-4 text-[#FF3B4E]" />
           </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-lg font-extrabold text-[#FF3B4E] font-mono flex items-center gap-1.5 truncate max-w-[150px]">
+              BKC MUMBAI
+              <span className="w-2 h-2 rounded-full bg-[#FF3B4E] animate-ping shrink-0" />
+            </div>
+            <div className="text-[10px] text-[#FF3B4E] font-sans font-semibold">LOCKED</div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            Hotel Check-in & active cell tower
+          </div>
+        </div>
 
+        {/* KPI 3: ANPR Vehicle Hits */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#2388FF]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>VEHICLE ANPR INTERCEPTS</span>
+            <Car className="w-4 h-4 text-[#2388FF]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-2xl font-extrabold text-[#2388FF] font-mono">CH01CD2707</div>
+            <div className="text-[10px] text-[#2388FF] font-sans font-semibold">CONFIRMED</div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            84 km/h at Zirakpur Highway Toll
+          </div>
+        </div>
+
+        {/* KPI 4: Total Trajectory Distance */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#7867F5]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>TOTAL TRAJECTORY</span>
+            <Navigation className="w-4 h-4 text-[#7867F5]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-2xl font-extrabold text-[#7867F5] font-mono">1,840 KM</div>
+            <div className="text-[10px] text-[#7867F5] font-sans font-semibold">CROSS-STATE</div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            Tricity → Ambala → NCR → BKC Mumbai
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================
+         MAIN TACTICAL MAP CONTAINER WORKSTATION
+         ========================================================= */}
+      <div className="w-full h-[680px] relative font-mono text-xs select-none overflow-hidden rounded-2xl border border-[#162032] bg-[#030712] shadow-2xl">
+        {!geoState.isFullscreenModalOpen ? (
           <MapContainer
-            center={indiaCenter}
-            zoom={indiaZoom}
-            scrollWheelZoom={false}
+            center={mapCenter}
+            zoom={mapZoom}
+            minZoom={4}
+            maxZoom={19}
+            scrollWheelZoom={true}
             className="w-full h-full"
-            style={{ width: '100%', height: '100%', backgroundColor: '#060B14' }}
+            style={{ width: '100%', height: '100%', backgroundColor: '#030712' }}
           >
-            {/* CartoDB Dark Matter Tile Layer */}
             <TileLayer
-              attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
+              attribution='&copy; CARTO'
               url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
               maxZoom={19}
               subdomains="abcd"
             />
-            <MapController center={indiaCenter} zoom={indiaZoom} />
+            <MapController center={mapCenter} zoom={mapZoom} />
 
-            {/* National Inter-State Connection Polylines */}
-            {nationalConnections.map((path) => (
-              <Polyline
-                key={path.id}
-                positions={[path.from as [number, number], path.to as [number, number]]}
-                pathOptions={{
-                  color: path.color,
-                  weight: 2,
-                  dashArray: path.dashArray,
-                  opacity: 0.8,
-                }}
-              />
-            ))}
+            {/* Connected Movement Path Lines */}
+            {layers.movementPath && (
+              <>
+                <Polyline
+                  positions={confirmedPath}
+                  pathOptions={{ color: '#FF3B4E', weight: 3, opacity: 0.95 }}
+                />
+                <Polyline
+                  positions={possiblePath}
+                  pathOptions={{ color: '#20C8F4', weight: 2.5, dashArray: '6, 6', opacity: 0.85 }}
+                />
+                <Polyline
+                  positions={inferredPath}
+                  pathOptions={{ color: '#19D3C5', weight: 2.5, dashArray: '2, 4', opacity: 0.85 }}
+                />
+              </>
+            )}
 
-            {/* Custom Indian Markers */}
-            {filteredMarkers.map((m) => {
-              const isSelected = geoState.selectedMarkerId === m.id;
+            {/* Density Heatmap Clusters across India */}
+            {layers.heatMap && (
+              <>
+                <CircleMarker center={[30.7333, 76.7794]} radius={45} pathOptions={{ fillColor: '#20C8F4', fillOpacity: 0.14, stroke: false }} />
+                <CircleMarker center={[28.6280, 77.3649]} radius={40} pathOptions={{ fillColor: '#20C8F4', fillOpacity: 0.12, stroke: false }} />
+                <CircleMarker center={[19.0760, 72.8777]} radius={50} pathOptions={{ fillColor: '#20C8F4', fillOpacity: 0.16, stroke: false }} />
+                <CircleMarker center={[23.9628, 86.8016]} radius={35} pathOptions={{ fillColor: '#FF3B4E', fillOpacity: 0.15, stroke: false }} />
+              </>
+            )}
+
+            {/* Map Markers */}
+            {geoEvents.map((evt) => {
+              const isVisible =
+                (evt.eventType === 'CRIME_SCENE' && layers.crimeScene) ||
+                (evt.eventType === 'CELL_TOWER' && layers.cellTowers) ||
+                (evt.eventType === 'DEVICE' && layers.deviceLocations) ||
+                (evt.eventType === 'BANK_TRANSACTION' && layers.bankTransactions) ||
+                (evt.eventType === 'IP_ACTIVITY' && layers.ipActivity) ||
+                (evt.eventType === 'VEHICLE' && layers.vehicleAnpr) ||
+                (evt.eventType === 'LATEST_LOCATION' && layers.deviceLocations);
+
+              if (!isVisible) return null;
+
               return (
                 <Marker
-                  key={m.id}
-                  position={[m.lat, m.lng]}
-                  icon={createCustomIcon(m.label, m.category, isSelected)}
+                  key={evt.id}
+                  position={[evt.latitude, evt.longitude]}
+                  icon={createCustomIcon(evt)}
                   eventHandlers={{
-                    click: () => handleMarkerClick(m),
+                    click: () => {
+                      setSelectedGeoEvent(evt);
+                    },
                   }}
                 >
                   <Popup>
                     <div className="font-mono text-xs space-y-1 p-1">
-                      <div className="font-bold text-[#00D9FF]">{m.label}</div>
-                      <div className="text-[10px] text-slate-300">{m.details}</div>
-                      <div className="text-[10px] text-[#FF3B4E] font-bold">Threat Index: {m.riskScore}/100</div>
+                      <div className="font-bold text-[#20C8F4]">{evt.locationName}</div>
+                      <div className="text-[10px] text-slate-300">Dataset: {evt.sourceType}</div>
+                      <div className="text-[10px] text-slate-400">Timestamp: {evt.timestamp}</div>
                     </div>
                   </Popup>
                 </Marker>
               );
             })}
           </MapContainer>
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-slate-500 font-mono text-xs">
+            [FULLSCREEN MAP ACTIVE]
+          </div>
+        )}
+
+        {/* Left Floating Tactical Side Panels */}
+        <div className="absolute top-4 left-4 z-[400] space-y-3 w-64 max-h-[calc(100vh-14rem)] overflow-y-auto pr-1 scrollbar-thin">
+          <TacticalMapLayersPanel layers={layers} onToggleLayer={toggleLayer} />
+          <TacticalTimeFilterPanel
+            onApplyFilter={() => {}}
+            onResetFilter={() => {}}
+          />
+          <TacticalMapLegendPanel />
+        </div>
+
+        {/* Bottom-Right Navigation Controls Bar */}
+        <div className="absolute bottom-4 right-4 z-[400] flex flex-col items-center gap-2">
+          <div className="bg-[#0A1424]/90 backdrop-blur p-1 rounded-xl border border-[#162032] shadow-2xl flex flex-col gap-1">
+            <button
+              onClick={() => setMapZoom((z) => Math.min(z + 1, 18))}
+              className="p-2 text-slate-300 hover:text-[#20C8F4] hover:bg-[#050B14] rounded-lg transition-all cursor-pointer"
+              title="Zoom In"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setMapZoom((z) => Math.max(z - 1, 4))}
+              className="p-2 text-slate-300 hover:text-[#20C8F4] hover:bg-[#050B14] rounded-lg transition-all cursor-pointer"
+              title="Zoom Out"
+            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => {
+                setMapCenter(CHANDIGARH_CENTER);
+                setMapZoom(12);
+              }}
+              className="p-2 text-slate-300 hover:text-[#20C8F4] hover:bg-[#050B14] rounded-lg transition-all cursor-pointer border-t border-[#162032]"
+              title="Recenter to Chandigarh Default"
+            >
+              <Crosshair className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Scale Bar Indicator */}
+          <div className="bg-[#0A1424]/90 backdrop-blur px-3 py-1 rounded-xl border border-[#162032] text-[10px] text-slate-400 font-mono flex items-center gap-1.5 shadow-xl">
+            <div className="w-8 h-1 bg-[#20C8F4] rounded-full" />
+            <span>1 km</span>
+          </div>
         </div>
       </div>
     </div>

@@ -64,23 +64,7 @@ export interface TimelineEvent {
   value?: string;
   location?: string;
   evidenceId: string;
-  relatedEventIds: string[];
-}
-
-export interface MovementWaypoint {
-  id: string;
-  sequence: number;
-  timestamp: string;
-  locationName: string;
-  coordinates: [number, number]; // [lat, lng]
-  sourceType: 'CELL_TOWER' | 'ANPR_CAMERA' | 'ATM_TRANSACTION' | 'IPDR_LOGIN' | 'HOTEL_CHECKIN';
-  sourceDetails: string;
-  distanceFromLastKm: number;
-  durationFromLastMins: number;
-  calculatedSpeedKmh: number;
-  evidenceRef: string;
-  riskFlag?: string;
-  description: string;
+  relatedEventIds?: string[];
 }
 
 export interface NetworkNode {
@@ -99,7 +83,7 @@ export interface NetworkEdge {
   id: string;
   source: string;
   target: string;
-  relation: 'CALLED' | 'TRANSFERRED' | 'CONNECTED' | 'ASSOCIATED' | 'SHARED_IP' | 'USED_DEVICE' | 'LOCATED_NEAR' | 'NAMED_IN_CASE' | 'MULE_BANK' | 'USED_VEHICLE';
+  relation: string;
   weight: number;
   timestamp: string;
   evidenceId: string;
@@ -134,7 +118,7 @@ export interface SocialLog {
   id: string;
   account: string;
   platform: string;
-  activityType: 'POST' | 'LOGIN' | 'DIRECT_MESSAGE' | 'FILE_SHARE' | 'KEYWORD_MATCH';
+  activityType: string;
   timestamp: string;
   ipAddress: string;
   location: string;
@@ -146,7 +130,7 @@ export interface SocialLog {
 export interface Correlation {
   id: string;
   title: string;
-  confidence: number;
+  confidence: number; // percentage e.g. 94
   domains: DomainType[];
   entitiesInvolved: string[];
   supportingEvidenceIds: string[];
@@ -166,7 +150,7 @@ export interface Anomaly {
   whyFlagged: string;
   statisticalMetrics: string;
   supportingEvidenceIds: string[];
-  status: 'UNRESOLVED' | 'REVIEWED' | 'ACTIONED';
+  status: 'UNRESOLVED' | 'REVIEWED' | 'RESOLVED';
 }
 
 export interface Lead {
@@ -183,23 +167,86 @@ export interface Lead {
   createdAt: string;
 }
 
+export interface MovementWaypoint {
+  id: string;
+  sequence: number;
+  timestamp: string;
+  locationName: string;
+  coordinates: [number, number]; // [lat, lng]
+  sourceType: 'CELL_TOWER' | 'ANPR_CAMERA' | 'ATM_TRANSACTION' | 'IPDR_LOGIN' | 'HOTEL_CHECKIN';
+  sourceDetails: string;
+  distanceFromLastKm: number;
+  durationFromLastMins: number;
+  calculatedSpeedKmh: number;
+  evidenceRef: string;
+  description: string;
+  riskFlag?: string;
+}
+
 export interface AuditLogEntry {
   id: string;
   timestamp: string;
   investigatorId: string;
-  action: 'VIEWED' | 'SEARCHED' | 'STATUS_CHANGED' | 'EXPORTED' | 'REPORT_GENERATED' | 'FILTERED';
+  action: 'SEARCHED' | 'EXPORTED' | 'STATUS_CHANGED' | 'VIEWED' | 'REPORT_GENERATED';
   target: string;
   caseId: string;
-  status: 'SUCCESS' | 'WARNING' | 'DENIED';
+  status: 'SUCCESS' | 'FAILED';
   details?: string;
 }
 
-export type SelectedContextItem =
-  | { type: 'ENTITY'; data: Entity }
-  | { type: 'EVIDENCE'; data: EvidenceItem }
-  | { type: 'TIMELINE_EVENT'; data: TimelineEvent }
-  | { type: 'NETWORK_NODE'; data: NetworkNode }
-  | { type: 'LOCATION'; data: { name: string; lat: number; lng: number; entities: string[]; evidenceIds: string[] } }
-  | { type: 'ANOMALY'; data: Anomaly }
-  | { type: 'LEAD'; data: Lead }
+// Geo Event & Movement Relationship Types
+export type GeoEventType =
+  | 'CRIME_SCENE'
+  | 'CELL_TOWER'
+  | 'DEVICE'
+  | 'BANK_TRANSACTION'
+  | 'IP_ACTIVITY'
+  | 'VEHICLE'
+  | 'SOCIAL_LOCATION'
+  | 'LATEST_LOCATION';
+
+export interface GeoEvent {
+  id: string;
+  caseId: string;
+  entityId: string;
+  eventType: GeoEventType;
+  latitude: number;
+  longitude: number;
+  locationName: string;
+  timestamp: string;
+  sourceType: string;
+  sourceId: string;
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  verificationStatus: 'CONFIRMED' | 'PENDING' | 'UNVERIFIED';
+  metadata: Record<string, any>;
+}
+
+export interface MovementRelationship {
+  id: string;
+  caseId: string;
+  fromEventId: string;
+  toEventId: string;
+  relationshipType: 'CONFIRMED' | 'POSSIBLE' | 'INFERRED';
+  certainty: number;
+  confidenceScore: number;
+  supportingEvidence: string[];
+}
+
+export type SelectedItemType =
+  | 'ENTITY'
+  | 'EVIDENCE'
+  | 'EVENT'
+  | 'TIMELINE_EVENT'
+  | 'NODE'
+  | 'NETWORK_NODE'
+  | 'EDGE'
+  | 'CORRELATION'
+  | 'ANOMALY'
+  | 'LEAD'
+  | 'LOCATION'
   | null;
+
+export type SelectedContextItem = {
+  type: SelectedItemType;
+  data: any;
+} | null;

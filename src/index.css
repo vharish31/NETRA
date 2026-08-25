@@ -6,16 +6,16 @@
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   color-scheme: dark;
   
-  /* Official Command Center Palette */
-  --bg-primary: #060B14;
-  --bg-surface-1: #0A1220;
-  --bg-surface-2: #0C1422;
-  --bg-surface-3: #101A2B;
-  --bg-hover: #16243A;
+  /* Chandigarh Police Cyber Cell Palette */
+  --bg-primary: #030712;
+  --bg-surface-1: #070E1B;
+  --bg-surface-2: #0A1424;
+  --bg-surface-3: #0E1C30;
+  --bg-hover: #12243E;
   
-  --border-subtle: #162032;
-  --border-medium: #1E293B;
-  --border-bright: #26354D;
+  --border-subtle: #102A45;
+  --border-medium: #153556;
+  --border-bright: #1C4570;
   
   --accent-blue: #147DFF;
   --accent-cyan: #00D9FF;
@@ -36,6 +36,7 @@ body {
   color: var(--text-primary);
   overflow-x: hidden;
   user-select: none;
+  font-family: 'Inter', sans-serif;
 }
 
 .font-mono {
@@ -49,24 +50,34 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #060B14;
+  background: #030712;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E293B;
+  background: #153556;
   border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #147DFF;
+  background: #00D9FF;
 }
 
 /* =========================================================
-   CRITICAL LEAFLET TILE FIXES FOR ZOOM & FULLSCREEN PANNING
-   Fixes tile clipping, offset slices, and dark gaps during zoom
+   AUTHENTIC CYBER POLICE TACTICAL MAP BACKGROUND
    ========================================================= */
+.cyber-map-bg {
+  background-color: #030712;
+  background-image: 
+    radial-gradient(circle at 50% 20%, rgba(0, 217, 255, 0.07) 0%, transparent 60%),
+    radial-gradient(circle at 80% 80%, rgba(20, 125, 255, 0.05) 0%, transparent 50%),
+    linear-gradient(to right, rgba(16, 42, 69, 0.3) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 42, 69, 0.3) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* Leaflet Container Fixes */
 .leaflet-container {
-  background-color: #060B14 !important;
+  background-color: #030712 !important;
   font-family: 'Inter', sans-serif !important;
   width: 100% !important;
   height: 100% !important;
@@ -86,29 +97,299 @@ body {
   opacity: 1 !important;
 }
 
-.leaflet-popup-content-wrapper, .leaflet-popup-tip {
-  background: #0A1220 !important;
-  color: #F1F5F9 !important;
-  border: 1px solid #1E293B !important;
-  box-shadow: 0 12px 30px rgba(0,0,0,0.7) !important;
+/* REMOVE LEAFLET ATTRIBUTION BANNER GLOBALLY */
+.leaflet-control-attribution {
+  display: none !important;
 }
 
-/* Tactical Radar Grid Background */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: #070E1B !important;
+  color: #F1F5F9 !important;
+  border: 1px solid #153556 !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.8) !important;
+}
+
+/* Grid Pattern for Canvas Workstations */
 .grid-pattern {
-  background-size: 24px 24px;
+  background-size: 28px 28px;
   background-image:
-    linear-gradient(to right, rgba(20, 125, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(20, 125, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(0, 217, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 217, 255, 0.035) 1px, transparent 1px);
 }
 
 .glow-blue-sm {
-  box-shadow: 0 0 14px rgba(20, 125, 255, 0.2);
+  box-shadow: 0 0 14px rgba(20, 125, 255, 0.25);
 }
 
 .glow-cyan-sm {
-  box-shadow: 0 0 14px rgba(0, 217, 255, 0.2);
+  box-shadow: 0 0 14px rgba(0, 217, 255, 0.25);
 }
 
 .glow-red-sm {
-  box-shadow: 0 0 14px rgba(255, 59, 78, 0.25);
+  box-shadow: 0 0 14px rgba(255, 59, 78, 0.3);
+}
+
+/* =========================================================
+   TACTICAL INTELLIGENCE ANIMATIONS & TRANSITIONS
+   ========================================================= */
+
+@keyframes fadeInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes pulseGlowCyan {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.2);
+    border-color: rgba(0, 217, 255, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(0, 217, 255, 0.6);
+    border-color: rgba(0, 217, 255, 0.85);
+  }
+}
+
+@keyframes pulseGlowRed {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(255, 59, 78, 0.2);
+    border-color: rgba(255, 59, 78, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(255, 59, 78, 0.7);
+    border-color: rgba(255, 59, 78, 0.95);
+  }
+}
+
+@keyframes radarSweep {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(1000%);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s ease-out forwards;
+}
+
+.animate-pulse-glow-cyan {
+  animation: pulseGlowCyan 2.5s infinite ease-in-out;
+}
+
+.animate-pulse-glow-red {
+  animation: pulseGlowRed 2s infinite ease-in-out;
+}
+
+.animate-radar-sweep {
+  animation: radarSweep 6s linear infinite;
+}
+
+.animate-spin-slow {
+  animation: radarSweep 12s linear infinite;
+}
+
+/* Micro-Interactions & Transitions */
+.hover-lift {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -4px rgba(0, 217, 255, 0.15);
+}
+
+/* =========================================================
+   3D CYBER SECURITY SHIELD ANIMATIONS & DATA STREAMS
+   ========================================================= */
+
+@keyframes shieldBreathing {
+  0%, 100% {
+    transform: scale(1.00);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+}
+
+@keyframes securityScanLine {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(110%);
+    opacity: 0;
+  }
+}
+
+@keyframes expandingWave {
+  0% {
+    transform: scale(0.25);
+    opacity: 0.7;
+  }
+  75% {
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes floatParticle {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-22px) translateX(10px);
+    opacity: 0.85;
+  }
+}
+
+@keyframes dataStream {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.5;
+  }
+  75% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+.animate-shield-breath {
+  animation: shieldBreathing 8s ease-in-out infinite;
+}
+
+.animate-security-scan {
+  animation: securityScanLine 5s linear infinite;
+}
+
+.animate-expanding-wave-1 {
+  animation: expandingWave 6s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+}
+
+.animate-expanding-wave-2 {
+  animation: expandingWave 6s cubic-bezier(0.2, 0.8, 0.4, 1) 2s infinite;
+}
+
+.animate-expanding-wave-3 {
+  animation: expandingWave 6s cubic-bezier(0.2, 0.8, 0.4, 1) 4s infinite;
+}
+
+.animate-float-particle-1 {
+  animation: floatParticle 7s ease-in-out infinite;
+}
+
+.animate-float-particle-2 {
+  animation: floatParticle 9s ease-in-out 1.5s infinite;
+}
+
+.animate-float-particle-3 {
+  animation: floatParticle 6s ease-in-out 3s infinite;
+}
+
+.animate-data-stream-1 {
+  animation: dataStream 6s linear infinite;
+}
+
+.animate-data-stream-2 {
+  animation: dataStream 8s linear 2.5s infinite;
+}
+
+.animate-data-stream-3 {
+  animation: dataStream 7s linear 4.5s infinite;
+}
+
+@keyframes matrixStream {
+  0% {
+    transform: translateY(-50%);
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(50%);
+    opacity: 0.15;
+  }
+}
+
+.animate-matrix-stream {
+  animation: matrixStream 14s linear infinite;
+}
+
+@keyframes pulseGroundRings {
+  0%, 100% {
+    opacity: 0.5;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    opacity: 0.95;
+    stroke-dashoffset: 20;
+  }
+}
+
+.animate-pulse-ground {
+  animation: pulseGroundRings 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shield-breath,
+  .animate-security-scan,
+  .animate-expanding-wave-1,
+  .animate-expanding-wave-2,
+  .animate-expanding-wave-3,
+  .animate-float-particle-1,
+  .animate-float-particle-2,
+  .animate-float-particle-3,
+  .animate-data-stream-1,
+  .animate-data-stream-2,
+  .animate-data-stream-3,
+  .animate-matrix-stream,
+  .animate-pulse-ground {
+    animation: none !important;
+  }
 }

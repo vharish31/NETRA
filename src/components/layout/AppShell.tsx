@@ -5,6 +5,7 @@ import { ContextAnalysisPanel } from './ContextAnalysisPanel';
 import { useInvestigationStore } from '../../store/useInvestigationStore';
 
 // Page Imports
+import { LoginPage } from '../../pages/LoginPage';
 import { OverviewPage } from '../../pages/OverviewPage';
 import { EvidencePage } from '../../pages/EvidencePage';
 import { EntitiesPage } from '../../pages/EntitiesPage';
@@ -23,7 +24,12 @@ import { SettingsPage } from '../../pages/SettingsPage';
 import { MovementIntelligencePage } from '../../pages/MovementIntelligencePage';
 
 export const AppShell: React.FC = () => {
-  const { activeTab } = useInvestigationStore();
+  const { activeTab, isAuthenticated } = useInvestigationStore();
+
+  // Protect Application: If not authenticated, render Law Enforcement Access Portal
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
 
   const renderMainTab = () => {
     switch (activeTab) {
@@ -65,36 +71,38 @@ export const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#060B14] text-slate-100 flex flex-col overflow-hidden font-sans">
+    <div className="h-screen max-h-screen bg-[#030712] text-slate-100 flex flex-col overflow-hidden font-sans select-none">
       {/* Top Command Bar */}
       <TopCommandBar />
 
       {/* Main Container */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left Categorized Sidebar */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Left Vertical Sidebar */}
         <InvestigationSidebar />
 
-        {/* Center Main Workstation View */}
-        <main className="flex-1 overflow-y-auto bg-[#060B14] grid-pattern p-4 relative">
-          {renderMainTab()}
+        {/* Center Main Workstation View with Cyber Map Background */}
+        <main className="flex-1 min-h-0 overflow-y-auto cyber-map-bg p-4 relative">
+          <div key={activeTab} className="animate-fade-in-up">
+            {renderMainTab()}
+          </div>
         </main>
 
-        {/* Right Dynamic Context Analysis Panel */}
+        {/* Right Dynamic Context Inspector */}
         <ContextAnalysisPanel />
       </div>
 
-      {/* Mandatory Institutional Disclaimer Footer */}
-      <footer className="bg-[#0A1220] border-t border-[#162032] px-4 py-1.5 flex items-center justify-between text-[11px] font-mono text-slate-400 z-30 select-none">
+      {/* Institutional Legal Disclaimer Footer matching reference image */}
+      <footer className="bg-[#070E1B] border-t border-[#102A45] px-4 py-1.5 flex items-center justify-between text-[11px] font-mono text-slate-400 z-30 select-none">
         <div className="flex items-center gap-2 truncate">
           <span className="w-2 h-2 rounded-full bg-[#00D9FF] animate-pulse" />
-          <span className="text-slate-300 font-semibold">LEGAL & ETHICAL MANDATE:</span>
+          <span className="text-slate-300 font-semibold">LEGAL MANDATE:</span>
           <span className="text-slate-400 truncate">
-            "N.E.T.R.A. provides evidence-based investigative leads. All findings require human verification and do not constitute a determination of guilt."
+            "N.E.T.R.A. provides evidence-based intelligence leads. Findings require authorized law-enforcement verification."
           </span>
         </div>
         <div className="hidden lg:flex items-center gap-4 text-slate-400 shrink-0">
-          <span>CASE: CHD-POLICE-2026-0047</span>
-          <span>LATENCY: 12ms</span>
+          <span>CASE: CP-2026-0142</span>
+          <span>LATENCY: 8ms</span>
           <span>COMMAND CENTER: SECURE</span>
         </div>
       </footer>

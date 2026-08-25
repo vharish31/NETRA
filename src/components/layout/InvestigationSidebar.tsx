@@ -2,150 +2,135 @@ import React from 'react';
 import { useInvestigationStore } from '../../store/useInvestigationStore';
 import {
   LayoutDashboard,
-  Database,
+  FolderKanban,
   Users,
-  Clock,
+  SlidersHorizontal,
   GitGraph,
   MapPin,
-  Landmark,
-  PhoneCall,
-  Share2,
-  GitCompare,
-  AlertOctagon,
-  Target,
-  FileCheck,
-  ShieldCheck,
-  Settings,
-  Lock,
   Footprints,
+  Landmark,
+  AlertTriangle,
+  Target,
+  FileText,
+  History,
+  Settings,
+  ChevronDown,
 } from 'lucide-react';
 
 interface SidebarItem {
   id: number;
   label: string;
   icon: React.ElementType;
-  badge?: string;
-  badgeColor?: string;
-}
-
-interface SidebarCategory {
-  title: string;
-  items: SidebarItem[];
 }
 
 export const InvestigationSidebar: React.FC = () => {
-  const { activeTab, setActiveTab } = useInvestigationStore();
+  const { activeTab, setActiveTab, currentUser } = useInvestigationStore();
 
-  const categories: SidebarCategory[] = [
-    {
-      title: 'COMMAND',
-      items: [{ id: 1, label: 'Overview', icon: LayoutDashboard }],
-    },
-    {
-      title: 'INVESTIGATION',
-      items: [
-        { id: 2, label: 'Evidence', icon: Database, badge: '05' },
-        { id: 3, label: 'Entities', icon: Users, badge: '11' },
-        { id: 4, label: 'Timeline', icon: Clock },
-        { id: 5, label: 'Network', icon: GitGraph, badge: 'BRIDGE', badgeColor: 'bg-[#00D9FF]/10 text-[#00D9FF] border-[#00D9FF]/30' },
-        { id: 6, label: 'Geo Intelligence', icon: MapPin },
-        { id: 16, label: 'Movement Intelligence', icon: Footprints, badge: 'NEW', badgeColor: 'bg-[#19C37D]/10 text-[#19C37D] border-[#19C37D]/30' },
-      ],
-    },
-    {
-      title: 'INTELLIGENCE',
-      items: [
-        { id: 7, label: 'Financial Intelligence', icon: Landmark, badge: '₹8.42L' },
-        { id: 8, label: 'Communication Analysis', icon: PhoneCall, badge: 'BURST', badgeColor: 'bg-[#FFB020]/10 text-[#FFB020] border-[#FFB020]/30' },
-        { id: 9, label: 'Social Intelligence', icon: Share2 },
-        { id: 10, label: 'Cross-Domain Correlations', icon: GitCompare, badge: '92%', badgeColor: 'bg-[#7C5CFF]/10 text-[#7C5CFF] border-[#7C5CFF]/30' },
-        { id: 11, label: 'Anomalies', icon: AlertOctagon, badge: '05', badgeColor: 'bg-[#FF3B4E]/10 text-[#FF3B4E] border-[#FF3B4E]/30' },
-      ],
-    },
-    {
-      title: 'EVIDENCE & ACTION',
-      items: [
-        { id: 12, label: 'Investigation Leads', icon: Target, badge: '3 CRIT', badgeColor: 'bg-[#FF3B4E]/10 text-[#FF3B4E] border-[#FF3B4E]/30' },
-        { id: 13, label: 'Reports', icon: FileCheck },
-        { id: 14, label: 'Audit Trail', icon: ShieldCheck },
-      ],
-    },
+  const mainItems: SidebarItem[] = [
+    { id: 1, label: 'Overview', icon: LayoutDashboard },
+    { id: 2, label: 'Evidence', icon: FolderKanban },
+    { id: 3, label: 'Entities', icon: Users },
+    { id: 4, label: 'Timeline', icon: SlidersHorizontal },
+    { id: 5, label: 'Network', icon: GitGraph },
+    { id: 6, label: 'Geo Intelligence', icon: MapPin },
+    { id: 16, label: 'Movement', icon: Footprints },
+    { id: 7, label: 'Financial', icon: Landmark },
+    { id: 11, label: 'Anomalies', icon: AlertTriangle },
+    { id: 12, label: 'Leads', icon: Target },
+    { id: 13, label: 'Reports', icon: FileText },
+    { id: 14, label: 'Audit Trail', icon: History },
   ];
 
+  const roleTitle = currentUser?.role === 'ADMIN'
+    ? 'System Administrator'
+    : currentUser?.role === 'DSP'
+    ? 'Deputy Superintendent of Police'
+    : 'Superintendent of Police';
+
+  const roleShort = currentUser?.role || 'SP';
+
   return (
-    <aside className="w-64 bg-[#0A1220] border-r border-[#162032] flex flex-col justify-between select-none h-[calc(100vh-3.5rem)] overflow-y-auto">
-      {/* Navigation Groups */}
-      <div className="p-2 space-y-4">
-        {categories.map((cat, catIdx) => (
-          <div key={catIdx} className="space-y-1">
-            <div className="px-3 py-1 font-mono text-[9px] uppercase text-slate-400 tracking-widest font-bold flex items-center justify-between">
-              <span>{cat.title}</span>
-            </div>
+    <aside className="w-60 bg-[#040914] border-r border-[#102A45]/60 flex flex-col justify-between select-none h-full overflow-hidden shrink-0 font-sans">
+      {/* Navigation Links */}
+      <div className="py-4 px-3 space-y-1 overflow-y-auto">
+        {mainItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
 
-            {cat.items.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs transition-all relative group cursor-pointer ${
+                isActive
+                  ? 'bg-[#0A1D2D] text-[#00D9FF] font-semibold border border-[#00D9FF]/20 shadow-md shadow-[#00D9FF]/5'
+                  : 'text-slate-400 hover:text-slate-100 hover:bg-[#081222]'
+              }`}
+            >
+              {/* Active Cyan Left Indicator Bar matching reference image */}
+              {isActive && (
+                <div className="absolute left-0 top-2 bottom-2 w-1 bg-[#00D9FF] rounded-r" />
+              )}
 
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded text-xs font-mono transition-all group ${
-                    isActive
-                      ? 'bg-[#147DFF] text-white font-bold shadow-lg shadow-[#147DFF]/20 border border-[#147DFF]'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-[#101A2B] border border-transparent'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-300'
-                      }`}
-                    />
-                    <span className="truncate tracking-tight">{item.label}</span>
-                  </div>
+              <Icon
+                className={`w-4 h-4 shrink-0 transition-colors ${
+                  isActive ? 'text-[#00D9FF]' : 'text-slate-400 group-hover:text-slate-200'
+                }`}
+              />
+              <span className="truncate tracking-wide text-[13px]">{item.label}</span>
+            </button>
+          );
+        })}
 
-                  {item.badge && (
-                    <span
-                      className={`text-[9px] px-1.5 py-0.5 rounded border font-mono ${
-                        item.badgeColor || 'bg-[#060B14] text-slate-400 border-[#162032]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-
-      {/* Bottom Security Footer */}
-      <div className="p-3 border-t border-[#162032] bg-[#060B14]/80 space-y-2">
-        <div className="bg-[#0A1220] border border-[#162032] p-2 rounded text-[11px] font-mono text-slate-400">
-          <div className="flex items-center justify-between text-slate-300 mb-1">
-            <span className="flex items-center gap-1 font-bold text-slate-200">
-              <Lock className="w-3 h-3 text-[#00D9FF]" /> ENCRYPTION
-            </span>
-            <span className="text-[9px] text-[#19C37D] font-bold">AES-256</span>
-          </div>
-          <p className="text-[10px] text-slate-400 leading-tight font-sans">
-            Cryptographically sealed law enforcement platform.
-          </p>
+        {/* Separator Divider Line matching reference image */}
+        <div className="py-2">
+          <div className="h-px bg-[#102A45]/60 mx-3" />
         </div>
 
+        {/* Settings Item */}
         <button
-          onClick={() => setActiveTab(15)} // Settings
-          className={`w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded text-xs font-mono transition-all ${
+          onClick={() => setActiveTab(15)}
+          className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs transition-all relative group cursor-pointer ${
             activeTab === 15
-              ? 'bg-[#147DFF] text-white font-bold border border-[#147DFF]'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-[#101A2B] border border-[#162032]'
+              ? 'bg-[#0A1D2D] text-[#00D9FF] font-semibold border border-[#00D9FF]/20 shadow-md shadow-[#00D9FF]/5'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-[#081222]'
           }`}
         >
-          <Settings className="w-3.5 h-3.5" />
-          <span>Workstation Settings</span>
+          {activeTab === 15 && (
+            <div className="absolute left-0 top-2 bottom-2 w-1 bg-[#00D9FF] rounded-r" />
+          )}
+          <Settings
+            className={`w-4 h-4 shrink-0 transition-colors ${
+              activeTab === 15 ? 'text-[#00D9FF]' : 'text-slate-400 group-hover:text-slate-200'
+            }`}
+          />
+          <span className="truncate tracking-wide text-[13px]">Settings</span>
         </button>
+      </div>
+
+      {/* Bottom Profile Card matching reference image 1:1 */}
+      <div className="p-3 border-t border-[#102A45]/60 bg-[#040914]">
+        <div className="flex items-center justify-between p-2 rounded-xl bg-[#071120] border border-[#102A45]/80 hover:border-[#00D9FF]/40 transition-all cursor-pointer">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Circular Avatar Badge matching reference image */}
+            <div className="w-9 h-9 rounded-full bg-[#0B2238] border border-[#00D9FF]/40 flex items-center justify-center text-[#00D9FF] font-bold text-xs shrink-0 shadow-inner">
+              {roleShort}
+            </div>
+
+            {/* Officer Name & Rank */}
+            <div className="min-w-0 font-sans">
+              <div className="flex items-center gap-1">
+                <span className="text-xs font-bold text-slate-100 tracking-wider uppercase truncate">
+                  {currentUser ? `${currentUser.role} OFFICER` : 'SP OFFICER'}
+                </span>
+                <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">
+                {roleTitle}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </aside>
   );

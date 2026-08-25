@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useInvestigationStore } from '../store/useInvestigationStore';
 import type { MovementWaypoint } from '../types/investigation';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, useMap } from 'react-leaflet';
@@ -16,21 +17,23 @@ import {
   Building,
   Clock,
   Navigation,
-  ShieldAlert,
   Maximize2,
   X,
   Search,
   Zap,
+  TrendingUp,
+  Activity,
+  Gauge,
+  Compass,
 } from 'lucide-react';
 import L from 'leaflet';
 
-// Helper component to invalidate Leaflet map size on mount/modal open for smooth 100% viewport zoom
 const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
   const map = useMap();
   useEffect(() => {
     map.invalidateSize();
-    const timer1 = setTimeout(() => map.invalidateSize(), 100);
-    const timer2 = setTimeout(() => map.invalidateSize(), 300);
+    const timer1 = setTimeout(() => map.invalidateSize(), 50);
+    const timer2 = setTimeout(() => map.invalidateSize(), 200);
     map.setView(center, zoom);
     return () => {
       clearTimeout(timer1);
@@ -47,11 +50,8 @@ export const MovementIntelligencePage: React.FC = () => {
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isFullscreenModalOpen, setIsFullscreenModalOpen] = useState<boolean>(false);
-
-  // Live Telemetry interpolation progress (0 to 100%) between current step and next step
   const [subProgress, setSubProgress] = useState<number>(0);
 
-  // Waypoints for suspect movement from time of crime to current location
   const waypoints: MovementWaypoint[] = [
     {
       id: 'WAY-01',
@@ -127,7 +127,6 @@ export const MovementIntelligencePage: React.FC = () => {
     },
   ];
 
-  // Auto-play scrubber animation timer with smooth live telemetry interpolation
   useEffect(() => {
     let timer: ReturnType<typeof setInterval>;
     if (isPlaying) {
@@ -150,10 +149,19 @@ export const MovementIntelligencePage: React.FC = () => {
     return () => clearInterval(timer);
   }, [isPlaying, waypoints.length]);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreenModalOpen) {
+        setIsFullscreenModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreenModalOpen]);
+
   const activeWaypoint = waypoints[currentStep];
   const nextWaypoint = waypoints[Math.min(currentStep + 1, waypoints.length - 1)];
 
-  // Calculate interpolated live GPS coordinates
   const currentLat =
     activeWaypoint.coordinates[0] +
     (nextWaypoint.coordinates[0] - activeWaypoint.coordinates[0]) * (subProgress / 100);
@@ -162,7 +170,6 @@ export const MovementIntelligencePage: React.FC = () => {
     (nextWaypoint.coordinates[1] - activeWaypoint.coordinates[1]) * (subProgress / 100);
 
   const liveCoords: [number, number] = [currentLat, currentLng];
-
   const polylineCoords = waypoints.slice(0, currentStep + 1).map((w) => w.coordinates);
 
   const getSourceIcon = (type: MovementWaypoint['sourceType']) => {
@@ -180,45 +187,42 @@ export const MovementIntelligencePage: React.FC = () => {
     }
   };
 
-  const renderMapContainer = (isFullscreen: boolean) => (
-    <div className="w-full h-full relative bg-[#060B14]">
+  const renderMapCanvas = () => (
+    <div className="w-full h-full relative bg-[#050B14]">
       <MapContainer
         center={liveCoords}
         zoom={6}
         scrollWheelZoom={true}
         className="w-full h-full"
-        style={{ width: '100%', height: '100%', backgroundColor: '#060B14' }}
+        style={{ width: '100%', height: '100%', backgroundColor: '#050B14' }}
       >
         <TileLayer
-          attribution='&copy; <a href="https://carto.com/attributions">CARTO</a>'
+          attribution='&copy; CARTO'
           url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
           maxZoom={19}
           subdomains="abcd"
         />
         <MapController center={liveCoords} zoom={6} />
 
-        {/* Dotted Journey Connection Polyline */}
         <Polyline
           positions={polylineCoords}
-          pathOptions={{ color: '#00D9FF', weight: 3, opacity: 0.85, dashArray: '6, 6' }}
+          pathOptions={{ color: '#20C8F4', weight: 3, opacity: 0.85, dashArray: '6, 6' }}
         />
 
-        {/* Clean Highlighting Dot Markers for Each Waypoint */}
         {waypoints.slice(0, currentStep + 1).map((wp, idx) => {
           const isCurrent = currentStep === idx;
           const isLast = idx === waypoints.length - 1;
-          const dotColor = isCurrent ? '#00D9FF' : isLast ? '#FF3B4E' : '#147DFF';
+          const dotColor = isCurrent ? '#20C8F4' : isLast ? '#FF3B4E' : '#2388FF';
 
           return (
             <React.Fragment key={wp.id}>
-              {/* Outer Pulse Ring for Selected Active Dot */}
               {isCurrent && (
                 <CircleMarker
                   center={wp.coordinates}
                   radius={18}
                   pathOptions={{
-                    color: '#00D9FF',
-                    fillColor: '#00D9FF',
+                    color: '#20C8F4',
+                    fillColor: '#20C8F4',
                     fillOpacity: 0.25,
                     weight: 1.5,
                     dashArray: '3 3',
@@ -226,12 +230,11 @@ export const MovementIntelligencePage: React.FC = () => {
                 />
               )}
 
-              {/* Highlighting Glowing Dot Marker */}
               <CircleMarker
                 center={wp.coordinates}
                 radius={isCurrent ? 9 : 6}
                 pathOptions={{
-                  color: '#060B14',
+                  color: '#050B14',
                   fillColor: dotColor,
                   fillOpacity: 1,
                   weight: 2,
@@ -240,297 +243,258 @@ export const MovementIntelligencePage: React.FC = () => {
                   click: () => {
                     setCurrentStep(idx);
                     setSubProgress(0);
-                    setIsPlaying(false);
+                    setSelectedItem({ type: 'LOCATION', data: wp });
                   },
                 }}
               >
                 <Popup>
-                  <div className="font-mono text-xs space-y-1 p-1">
-                    <div className="font-bold text-[#00D9FF]">Step {wp.sequence}: {wp.locationName}</div>
-                    <div className="text-[10px] text-slate-300">Timestamp: {wp.timestamp}</div>
-                    <div className="text-[10px] text-[#FFB020]">Source: {wp.sourceDetails}</div>
+                  <div className="font-mono text-xs p-1 space-y-1">
+                    <div className="font-bold text-[#20C8F4]">{wp.locationName}</div>
+                    <div className="text-[10px] text-slate-300">Time: {wp.timestamp}</div>
+                    <div className="text-[10px] text-slate-400">Ref: {wp.evidenceRef}</div>
                   </div>
                 </Popup>
               </CircleMarker>
             </React.Fragment>
           );
         })}
-
-        {/* Moving Live Suspect Radar Marker */}
-        <CircleMarker
-          center={liveCoords}
-          radius={12}
-          pathOptions={{ color: '#FF3B4E', fillColor: '#FF3B4E', fillOpacity: 0.85, weight: 2 }}
-        />
       </MapContainer>
 
-      {/* Live Telemetry Overlay Box */}
-      <div className="absolute bottom-4 left-4 bg-[#060B14]/90 backdrop-blur border border-[#162032] p-3 rounded-lg z-20 font-mono text-[11px] space-y-1.5 shadow-2xl max-w-sm">
-        <div className="flex justify-between items-center text-[10px]">
-          <span className="text-[#00D9FF] font-bold flex items-center gap-1">
-            <Zap className="w-3 h-3 text-[#19C37D] animate-pulse" /> LIVE TELEMETRY STREAM
-          </span>
-          <span className="bg-[#19C37D]/10 text-[#19C37D] border border-[#19C37D]/30 px-1.5 py-0.2 rounded font-bold">
-            SIGNAL LOCKED
-          </span>
+      {/* Floating Telemetry HUD Widget */}
+      <div className="absolute top-4 left-4 z-[400] bg-[#0A1424]/90 backdrop-blur-xl p-3.5 rounded-2xl border border-[#162032] space-y-1.5 shadow-2xl max-w-xs">
+        <div className="text-[9px] text-[#20C8F4] font-bold uppercase tracking-wider flex items-center gap-1.5 font-mono">
+          <Activity className="w-3.5 h-3.5 animate-pulse" /> LIVE TELEMETRY INTERPOLATION
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-slate-300">
-          <div>GPS: <span className="text-slate-100 font-bold">{currentLat.toFixed(4)}°N, {currentLng.toFixed(4)}°E</span></div>
-          <div>SPEED: <span className="text-[#00D9FF] font-bold">{activeWaypoint.calculatedSpeedKmh} km/h</span></div>
-          <div>TOWER: <span className="text-[#FFB020] font-bold">{activeWaypoint.sourceDetails.split(' ')[0]}</span></div>
-          <div>STRENGTH: <span className="text-[#19C37D] font-bold">-72 dBm</span></div>
+        <div className="text-xs text-slate-100 font-extrabold font-mono truncate">
+          {activeWaypoint.locationName.split(',')[0]}
+        </div>
+        <div className="text-[10px] text-slate-400 font-mono">
+          LAT: <span className="text-slate-200">{currentLat.toFixed(4)}</span> | LNG: <span className="text-slate-200">{currentLng.toFixed(4)}</span>
         </div>
       </div>
     </div>
   );
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto font-mono text-xs select-none relative">
-      {/* Fullscreen Map Modal */}
-      {isFullscreenModalOpen && (
-        <div className="fixed inset-0 bg-[#060B14] z-50 flex flex-col font-mono text-xs animate-in fade-in zoom-in-95 duration-200 select-none w-screen h-screen overflow-hidden">
-          <div className="h-14 bg-[#0A1220] border-b border-[#162032] px-6 flex items-center justify-between z-20 shadow-xl shrink-0">
+    <div className="space-y-6 max-w-7xl mx-auto font-mono text-xs select-none pb-10 animate-fade-in-up">
+      {/* =========================================================
+         HERO COMMAND BAR HEADER
+         ========================================================= */}
+      <div className="bg-gradient-to-r from-[#0A1424] via-[#0D1B2E] to-[#050B14] border border-[#20C8F4]/30 rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+        {/* Glowing Background Radial Atmosphere */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[#20C8F4]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-[#2388FF]/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row justify-between lg:items-center gap-6">
+          <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded bg-[#00D9FF]/20 border border-[#00D9FF] flex items-center justify-center text-[#00D9FF]">
-                <Footprints className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#20C8F4]/20 via-[#0A1424] to-[#2388FF]/20 border border-[#20C8F4] flex items-center justify-center text-[#20C8F4] shadow-lg shadow-[#20C8F4]/20">
+                <Footprints className="w-5 h-5 drop-shadow-[0_0_8px_rgba(32,200,244,0.7)]" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#F1F5F9] text-sm tracking-wider uppercase">
-                    FULLSCREEN MOVEMENT INTELLIGENCE CANVAS
-                  </span>
-                  <span className="bg-[#19C37D]/10 text-[#19C37D] border border-[#19C37D]/30 text-[9px] px-1.5 py-0.2 rounded font-bold">
-                    LIVE TRACKING
+                  <h1 className="text-xl font-extrabold text-slate-100 tracking-wider uppercase font-mono">
+                    MOVEMENT INTELLIGENCE & TRAJECTORY COMMAND CENTER
+                  </h1>
+                  <span className="bg-[#20C8F4]/15 border border-[#20C8F4]/40 text-[#20C8F4] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#20C8F4] animate-ping" /> PLAYBACK ENGINE
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 font-sans">
-                  Real-time suspect tracking across cell towers, ANPR toll plazas, and ATM withdrawal checkpoints.
+                <p className="text-xs text-slate-400 font-sans mt-0.5 max-w-3xl">
+                  Sequential GPS waypoint playback, cell tower handshakes, ATM withdrawals, and velocity anomaly detection across national transit corridors.
                 </p>
               </div>
             </div>
+          </div>
 
+          <div className="flex items-center gap-3 shrink-0">
             <button
-              onClick={() => setIsFullscreenModalOpen(false)}
-              className="flex items-center gap-1.5 px-4 py-2 bg-[#FF3B4E] hover:bg-[#FF3B4E]/90 text-white font-bold rounded transition-all shadow-lg shadow-[#FF3B4E]/20 cursor-pointer"
+              onClick={() => setIsFullscreenModalOpen(true)}
+              className="py-2.5 px-4 bg-gradient-to-r from-[#20C8F4]/20 via-[#20C8F4]/10 to-transparent hover:from-[#20C8F4]/30 border border-[#20C8F4]/50 hover:border-[#20C8F4] text-[#20C8F4] rounded-xl font-bold font-mono text-xs flex items-center gap-2 transition-all cursor-pointer shadow-lg shadow-[#20C8F4]/10"
             >
-              <X className="w-4 h-4" /> Close Fullscreen Map
+              <Maximize2 className="w-4 h-4" /> Fullscreen Map Canvas
             </button>
           </div>
-
-          <div className="flex-1 w-full h-full relative overflow-hidden bg-[#060B14]">
-            {renderMapContainer(true)}
-          </div>
-        </div>
-      )}
-
-      {/* Header Bar */}
-      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg flex flex-col md:flex-row justify-between md:items-center gap-4 shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#00D9FF]/10 border border-[#00D9FF]/40 flex items-center justify-center text-[#00D9FF]">
-            <Footprints className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[#F1F5F9] text-sm tracking-wider uppercase">
-                MOVEMENT INTELLIGENCE — LIVE SUSPECT TRACKER
-              </span>
-              <span className="bg-[#00D9FF]/10 text-[#00D9FF] border border-[#00D9FF]/30 text-[9px] px-1.5 py-0.2 rounded font-bold">
-                REALTIME RADAR
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400 font-sans mt-0.5">
-              Tracks crime suspect movement sequence from time of incident in Chandigarh to current location using cell towers, ANPR vehicle cameras, ATM transactions, and IPDR logs.
-            </p>
-          </div>
-        </div>
-
-        {/* Target Suspect Selector & Fullscreen Button */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-[#060B14] p-2 rounded border border-[#162032]">
-            <Search className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={selectedSuspect}
-              onChange={(e) => setSelectedSuspect(e.target.value)}
-              className="bg-transparent text-xs text-slate-200 outline-none font-mono cursor-pointer"
-            >
-              <option value="+91 869983647 (Unknown Node 17 / CH01CD2707)">
-                +91 869983647 (Unknown Node 17 / CH01CD2707)
-              </option>
-              <option value="Atlas 'Wraith' (+91 98111 99442)">Atlas 'Wraith' (+91 98111 99442)</option>
-              <option value="Arun Kumar (PNB Sector 17)">Arun Kumar (PNB Sector 17)</option>
-            </select>
-          </div>
-
-          <button
-            onClick={() => setIsFullscreenModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#147DFF] hover:bg-[#147DFF]/90 text-white font-bold rounded transition-all shadow-lg shadow-[#147DFF]/20 cursor-pointer"
-          >
-            <Maximize2 className="w-3.5 h-3.5" /> Fullscreen Map Popup
-          </button>
         </div>
       </div>
 
-      {/* Node-Based Journey Stepper */}
-      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg space-y-3 shadow-md">
-        <div className="flex justify-between items-center pb-2 border-b border-[#162032]">
-          <span className="font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-[#00D9FF]" /> CHRONOLOGICAL LOCATION JOURNEY SEQUENCE
-          </span>
-          <span className="text-[10px] text-[#00D9FF] font-bold">
-            STEP {currentStep + 1} OF {waypoints.length}
-          </span>
+      {/* =========================================================
+         TOP 4 KPI SUMMARY METRICS CARDS
+         ========================================================= */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Tracked Waypoints */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#20C8F4]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>TRACKED WAYPOINTS</span>
+            <MapPin className="w-4 h-4 text-[#20C8F4]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-2xl font-extrabold text-slate-100 font-mono">5 WAYPOINTS</div>
+            <div className="text-[10px] text-[#19D3C5] font-sans font-semibold flex items-center gap-1">
+              <TrendingUp className="w-3 h-3" /> VERIFIED
+            </div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            Chandigarh → Ambala → Noida → Mumbai
+          </div>
         </div>
 
-        {/* Stepper Node Graph */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-2 pt-1">
-          {waypoints.map((wp, idx) => {
-            const IconComp = getSourceIcon(wp.sourceType);
-            const isActive = currentStep === idx;
-            const isPassed = currentStep >= idx;
+        {/* KPI 2: Total Trajectory Distance */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#2388FF]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>TOTAL DISTANCE</span>
+            <Navigation className="w-4 h-4 text-[#2388FF]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-2xl font-extrabold text-[#2388FF] font-mono">1,406.7 KM</div>
+            <div className="text-[10px] text-[#2388FF] font-sans font-semibold">TRANSIT</div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            National highway & air travel trajectory
+          </div>
+        </div>
 
-            return (
-              <div
-                key={wp.id}
+        {/* KPI 3: Max Speed Anomaly */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#FF3B4E]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>MAX VELOCITY SPIKE</span>
+            <Gauge className="w-4 h-4 text-[#FF3B4E]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-2xl font-extrabold text-[#FF3B4E] font-mono flex items-center gap-2">
+              511.1 KM/H
+              <span className="w-2 h-2 rounded-full bg-[#FF3B4E] animate-ping" />
+            </div>
+            <div className="text-[10px] text-[#FF3B4E] font-sans font-semibold">AIR TRANSIT</div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            Noida NCR → Mumbai BKC Flight
+          </div>
+        </div>
+
+        {/* KPI 4: Target Suspect */}
+        <div className="bg-[#0A1424]/90 border border-[#162032] hover:border-[#7867F5]/40 rounded-2xl p-4.5 space-y-2 hover-lift transition-all">
+          <div className="flex justify-between items-center text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+            <span>PRIMARY TARGET</span>
+            <Compass className="w-4 h-4 text-[#7867F5]" />
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div className="text-xl font-extrabold text-[#7867F5] font-mono truncate max-w-[140px]">
+              NODE-17
+            </div>
+            <div className="text-[10px] text-[#7867F5] font-sans font-semibold">ATLAS WRAITH</div>
+          </div>
+          <div className="text-[9px] text-slate-400 font-sans">
+            CH01CD2707 vehicle registration
+          </div>
+        </div>
+      </div>
+
+      {/* =========================================================
+         MAIN SPLIT VIEW: LEFT PLAYBACK CONTROL & LIST, RIGHT MAP CANVAS
+         ========================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT COLUMN: PLAYBACK CONTROLS & WAYPOINT LIST (5 COLS) */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Playback Controls Card */}
+          <div className="bg-[#0A1424]/90 border border-[#162032] p-5 rounded-2xl space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center pb-3 border-b border-[#162032]">
+              <span className="text-xs font-extrabold text-slate-100 uppercase tracking-wider font-mono flex items-center gap-2">
+                <Play className="w-4 h-4 text-[#20C8F4]" /> SEQUENTIAL PLAYBACK CONTROL
+              </span>
+              <span className="text-[10px] text-[#20C8F4] font-mono font-bold">
+                STEP {currentStep + 1} / {waypoints.length}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-center gap-3">
+              <button
                 onClick={() => {
-                  setCurrentStep(idx);
+                  setCurrentStep(0);
                   setSubProgress(0);
                   setIsPlaying(false);
                 }}
-                className={`p-3 rounded-lg border transition-all cursor-pointer space-y-1.5 relative group ${
-                  isActive
-                    ? 'bg-[#101A2B] border-[#00D9FF] shadow-lg shadow-[#00D9FF]/10'
-                    : isPassed
-                    ? 'bg-[#060B14] border-[#147DFF]/50 hover:bg-[#101A2B]'
-                    : 'bg-[#060B14]/50 border-[#162032] text-slate-500 hover:bg-[#060B14]'
-                }`}
+                className="p-3 bg-[#050B14] hover:bg-[#0A1424] border border-[#162032] text-slate-300 hover:text-white rounded-xl transition-all cursor-pointer"
+                title="Reset Playback"
               >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`font-mono font-bold text-[10px] px-1.5 py-0.5 rounded border ${
-                      isActive
-                        ? 'bg-[#00D9FF]/20 text-[#00D9FF] border-[#00D9FF]'
-                        : 'bg-[#060B14] text-slate-400 border-[#162032]'
-                    }`}
-                  >
-                    STEP 0{wp.sequence}
-                  </span>
-                  <IconComp className={`w-3.5 h-3.5 ${isActive ? 'text-[#00D9FF]' : 'text-slate-400'}`} />
-                </div>
+                <RotateCcw className="w-4 h-4" />
+              </button>
 
-                <div className="font-bold text-xs text-slate-200 truncate">{wp.locationName.split(',')[0]}</div>
-                <div className="text-[10px] text-slate-400">{wp.timestamp.split(' ')[1]}</div>
-
-                {wp.riskFlag && (
-                  <div className="text-[8px] bg-[#FF3B4E]/10 text-[#FF3B4E] border border-[#FF3B4E]/30 px-1 py-0.2 rounded truncate">
-                    {wp.riskFlag}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Map & Waypoint Inspector Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Spatial Map Canvas with Animated Polyline Journey */}
-        <div className="lg:col-span-2 bg-[#0A1220] border border-[#162032] p-4 rounded-lg space-y-3 shadow-md flex flex-col">
-          <div className="flex justify-between items-center pb-2 border-b border-[#162032]">
-            <span className="font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-              <Navigation className="w-4 h-4 text-[#147DFF]" /> SPATIAL JOURNEY MAP
-            </span>
-
-            {/* Playback Controls */}
-            <div className="flex items-center gap-1 bg-[#060B14] p-1 rounded border border-[#162032]">
               <button
                 onClick={() => setIsPlaying(!isPlaying)}
-                className="px-2.5 py-1 bg-[#147DFF] hover:bg-[#147DFF]/90 text-white rounded font-bold text-[10px] flex items-center gap-1 transition-all cursor-pointer"
+                className="px-6 py-3 bg-gradient-to-r from-[#20C8F4] via-[#2388FF] to-[#7867F5] hover:from-[#20C8F4]/90 hover:to-[#7867F5]/90 text-[#050B14] font-extrabold rounded-xl transition-all shadow-xl shadow-[#20C8F4]/25 flex items-center gap-2 cursor-pointer font-mono text-xs"
               >
-                {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                {isPlaying ? 'PAUSE' : 'PLAY LIVE TRACKING'}
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                <span>{isPlaying ? 'PAUSE TRAJECTORY' : 'PLAY TRAJECTORY'}</span>
               </button>
+
               <button
                 onClick={() => {
-                  setIsPlaying(false);
+                  setCurrentStep((prev) => Math.min(prev + 1, waypoints.length - 1));
                   setSubProgress(0);
-                  setCurrentStep((prev) => (prev < waypoints.length - 1 ? prev + 1 : 0));
                 }}
-                className="p-1 hover:bg-[#101A2B] text-slate-300 rounded cursor-pointer"
-                title="Step Forward"
+                className="p-3 bg-[#050B14] hover:bg-[#0A1424] border border-[#162032] text-slate-300 hover:text-white rounded-xl transition-all cursor-pointer"
+                title="Next Step"
               >
-                <SkipForward className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => {
-                  setIsPlaying(false);
-                  setSubProgress(0);
-                  setCurrentStep(0);
-                }}
-                className="p-1 hover:bg-[#101A2B] text-slate-300 rounded cursor-pointer"
-                title="Reset Journey"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <SkipForward className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Embedded Leaflet Dark CartoDB Map Container */}
-          <div
-            onClick={() => setIsFullscreenModalOpen(true)}
-            className="w-full h-[420px] rounded-lg overflow-hidden border border-[#162032] relative cursor-pointer group bg-[#060B14]"
-          >
-            <div className="absolute top-3 right-3 bg-[#060B14]/90 border border-[#147DFF] px-3.5 py-1.5 rounded text-xs text-[#00D9FF] z-20 font-bold group-hover:bg-[#147DFF] group-hover:text-white transition-all shadow-xl">
-              Click Map for Fullscreen Mode ⤢
-            </div>
+          {/* Waypoints List */}
+          <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1 scrollbar-thin">
+            {waypoints.map((wp, idx) => {
+              const isSelected = currentStep === idx;
+              const IconComp = getSourceIcon(wp.sourceType);
 
-            {renderMapContainer(false)}
+              return (
+                <div
+                  key={wp.id}
+                  onClick={() => {
+                    setCurrentStep(idx);
+                    setSubProgress(0);
+                    setSelectedItem({ type: 'LOCATION', data: wp });
+                  }}
+                  className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-2 relative group ${
+                    isSelected
+                      ? 'bg-gradient-to-r from-[#20C8F4]/15 via-[#0A1424] to-[#050B14] border-[#20C8F4] shadow-xl shadow-[#20C8F4]/15'
+                      : 'bg-[#0A1424]/80 hover:bg-[#0A1424] border-[#162032] hover:border-[#2388FF]/50 hover-lift'
+                  }`}
+                >
+                  {isSelected && (
+                    <div className="absolute left-0 top-3 bottom-3 w-1 bg-[#20C8F4] rounded-r-full shadow-sm shadow-[#20C8F4]" />
+                  )}
+
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-[#050B14] border border-[#162032] flex items-center justify-center text-[#20C8F4]">
+                        <IconComp className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="font-extrabold text-slate-100 text-xs">
+                        #{wp.sequence} {wp.locationName.split(',')[0]}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-mono">{wp.timestamp}</span>
+                  </div>
+
+                  <p className="text-xs text-slate-300 font-sans leading-relaxed">
+                    {wp.description}
+                  </p>
+
+                  {wp.riskFlag && (
+                    <div className="text-[10px] text-[#FF3B4E] font-mono font-bold bg-[#FF3B4E]/10 border border-[#FF3B4E]/30 p-2 rounded-xl flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 shrink-0" /> {wp.riskFlag}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Selected Waypoint Detail Inspector */}
-        <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg space-y-3 shadow-md">
-          <div className="flex justify-between items-center pb-2 border-b border-[#162032]">
-            <span className="font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-[#00D9FF]" /> WAYPOINT INSPECTOR
-            </span>
-            <StatusBadge label={`STEP 0${activeWaypoint.sequence}`} variant="cyan" />
-          </div>
-
-          <div className="bg-[#060B14] border border-[#162032] p-3 rounded-lg space-y-2">
-            <div className="text-[10px] text-[#00D9FF] font-bold uppercase">{activeWaypoint.sourceType.replace('_', ' ')} RECON</div>
-            <h3 className="text-sm font-bold text-slate-100">{activeWaypoint.locationName}</h3>
-            <div className="text-[11px] text-slate-400 font-mono">Timestamp: {activeWaypoint.timestamp}</div>
-          </div>
-
-          {/* Velocity & Distance Metrics Grid */}
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="bg-[#060B14] border border-[#162032] p-2 rounded">
-              <div className="text-[9px] text-slate-500 uppercase">DISTANCE FROM PREV</div>
-              <div className="text-sm font-bold text-slate-200">{activeWaypoint.distanceFromLastKm} km</div>
-            </div>
-            <div className="bg-[#060B14] border border-[#162032] p-2 rounded">
-              <div className="text-[9px] text-slate-500 uppercase">TIME ELAPSED</div>
-              <div className="text-sm font-bold text-[#00D9FF]">{activeWaypoint.durationFromLastMins} mins</div>
-            </div>
-            <div className="bg-[#060B14] border border-[#162032] p-2 rounded col-span-2">
-              <div className="text-[9px] text-slate-500 uppercase">CALCULATED VELOCITY</div>
-              <div className={`text-sm font-bold ${activeWaypoint.calculatedSpeedKmh > 100 ? 'text-[#FF3B4E]' : 'text-[#19C37D]'}`}>
-                {activeWaypoint.calculatedSpeedKmh} km/h {activeWaypoint.calculatedSpeedKmh > 100 && '(HIGH SPEED ANOMALY)'}
-              </div>
-            </div>
-          </div>
-
-          {/* Source Details */}
-          <div className="bg-[#060B14] border border-[#162032] p-3 rounded-lg space-y-1 text-xs">
-            <div className="text-[10px] text-[#FFB020] uppercase font-bold">INTELLIGENCE SOURCE DATA</div>
-            <div className="text-slate-300 font-mono text-[11px]">{activeWaypoint.sourceDetails}</div>
-          </div>
-
-          {/* Detailed Narrative */}
-          <div className="bg-[#060B14] border border-[#162032] p-3 rounded-lg space-y-1 font-sans text-xs">
-            <div className="text-[10px] font-mono text-slate-400 uppercase font-bold">SPATIAL NARRATIVE</div>
-            <p className="text-slate-300 leading-relaxed text-[11px]">{activeWaypoint.description}</p>
-          </div>
+        {/* RIGHT COLUMN: MAP CANVAS (7 COLS) */}
+        <div className="lg:col-span-7 h-[680px] rounded-2xl overflow-hidden border border-[#162032] shadow-2xl">
+          {renderMapCanvas()}
         </div>
       </div>
     </div>

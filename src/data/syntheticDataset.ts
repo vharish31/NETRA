@@ -794,3 +794,19 @@ export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
     details: 'Compiled Chandigarh Police 14-section formal investigation report',
   },
 ];
+
+export const syntheticDataset = {
+  CURRENT_CASE,
+  entities: MOCK_ENTITIES,
+  evidenceItems: MOCK_EVIDENCE,
+  timelineEvents: MOCK_TIMELINE,
+  networkNodes: MOCK_NODES,
+  networkEdges: MOCK_EDGES,
+  financialTransactions: MOCK_TRANSACTIONS,
+  communicationLogs: MOCK_COMMUNICATION_LOGS,
+  socialLogs: MOCK_SOCIAL_LOGS,
+  correlations: MOCK_CORRELATIONS,
+  anomalies: MOCK_ANOMALIES,
+  leads: MOCK_LEADS,
+  auditLogs: MOCK_AUDIT_LOGS,
+};

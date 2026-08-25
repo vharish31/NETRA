@@ -1,530 +1,607 @@
 import React, { useState } from 'react';
 import { useInvestigationStore } from '../store/useInvestigationStore';
-import type { NetworkNode, NetworkEdge } from '../types/investigation';
-import { StatusBadge } from '../components/common/StatusBadge';
+import type { EntityType } from '../types/investigation';
 import {
   Search,
-  PhoneCall,
-  FileText,
-  Landmark,
-  Car,
-  ShieldAlert,
-  RotateCcw,
   ZoomIn,
   ZoomOut,
-  Maximize2,
-  Sparkles,
+  RotateCcw,
+  PhoneCall,
+  Landmark,
+  FileText,
+  Car,
+  Radio,
+  Share2,
+  Lightbulb,
   Building2,
-  UserCheck,
+  ChevronRight,
+  ShieldAlert,
 } from 'lucide-react';
 
 export const NetworkPage: React.FC = () => {
-  const { setSelectedItem, addAuditLog } = useInvestigationStore();
+  const { setSelectedItem } = useInvestigationStore();
 
-  // Search category tabs
-  const [activeSearchTab, setActiveSearchTab] = useState<'OFFENDER_ID' | 'CASE_ID' | 'MOBILE_NUMBER' | 'VEHICLE_NUMBER' | 'CASE_FILES'>('MOBILE_NUMBER');
   const [searchQuery, setSearchQuery] = useState<string>('+91 869983647');
-
-  // Currently executed analysis state (updates ONLY when user clicks ANALYSE SUSPECT)
-  const [executedQuery, setExecutedQuery] = useState<string>('+91 869983647');
-  const [executedTab, setExecutedTab] = useState<'OFFENDER_ID' | 'CASE_ID' | 'MOBILE_NUMBER' | 'VEHICLE_NUMBER' | 'CASE_FILES'>('MOBILE_NUMBER');
-
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('TARGET-NODE');
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<'OFFENDER_ID' | 'CASE_ID' | 'MOBILE_NUMBER' | 'VEHICLE_NUMBER' | 'CASE_FILES'>('MOBILE_NUMBER');
+  const [selectedEntityId, setSelectedEntityId] = useState<string>('+91 869983647');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [hoveredNode, setHoveredNode] = useState<NetworkNode | null>(null);
+  const [isAnalysed, setIsAnalysed] = useState<boolean>(true);
 
-  // Tab default example mapping
-  const tabDefaults = {
-    OFFENDER_ID: 'OFFENDER-99401 (Atlas "Wraith")',
-    CASE_ID: 'CHD-POLICE-2026-0047',
-    MOBILE_NUMBER: '+91 869983647',
-    VEHICLE_NUMBER: 'CH01CD2707',
-    CASE_FILES: 'CHD-2024-100803',
-  };
-
-  // String hashing helper to generate deterministic pseudo-random seeds
-  const getStringHash = (str: string) => {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      hash = (hash << 5) - hash + str.charCodeAt(i);
-      hash |= 0;
-    }
-    return Math.abs(hash);
-  };
-
-  // Pseudo-random generator based on seed
-  const seededRandom = (seed: number, offset: number = 0) => {
-    const x = Math.sin(seed + offset) * 10000;
-    return x - Math.floor(x);
-  };
-
-  // Switch tabs and update example input field
-  const handleTabChange = (tabKey: keyof typeof tabDefaults) => {
-    setActiveSearchTab(tabKey);
-    setSearchQuery(tabDefaults[tabKey]);
-  };
-
-  // Dynamic Randomized Graph Generator driven by executed query hash seed
-  const generateRandomizedGraph = (query: string, tab: typeof executedTab) => {
-    const cleanQuery = query.trim() || 'TARGET-NODE';
-    const seed = getStringHash(cleanQuery + tab);
-    const shortLabel = cleanQuery.length > 22 ? cleanQuery.slice(0, 20) + '...' : cleanQuery;
-
-    // Central Node Type & Icon
-    let centralType: NetworkNode['type'] = 'PHONE';
-    let centralRole: NetworkNode['role'] = 'BRIDGE_ENTITY';
-
-    if (tab === 'OFFENDER_ID') {
-      centralType = 'PERSON';
-      centralRole = 'SUSPECT';
-    } else if (tab === 'CASE_ID' || tab === 'CASE_FILES') {
-      centralType = 'CASE_FILE';
-      centralRole = 'HUB';
-    } else if (tab === 'VEHICLE_NUMBER') {
-      centralType = 'VEHICLE';
-      centralRole = 'TARGET';
-    }
-
-    const calculatedRisk = 82 + Math.floor(seededRandom(seed, 1) * 17); // 82 to 98%
-    const calculatedCentrality = (0.75 + seededRandom(seed, 2) * 0.22).toFixed(2);
-    const caseCount = 3 + Math.floor(seededRandom(seed, 3) * 3); // 3 to 5 case files
-    const bankCount = 3 + Math.floor(seededRandom(seed, 4) * 3); // 3 to 5 bank accounts
-
-    // Central Node
-    const nodesList: NetworkNode[] = [
-      {
-        id: 'TARGET-NODE',
-        label: shortLabel,
-        type: centralType,
-        role: centralRole,
-        cluster: 'Primary Chandigarh Target',
-        degree: caseCount + bankCount + 2,
-        riskScore: calculatedRisk,
-        x: 375,
-        y: 240,
-      },
-    ];
-
-    const edgesList: NetworkEdge[] = [];
-
-    // Sectors for random bank generator
-    const sectors = [17, 35, 22, 34, 43, 8, 26, 9];
-    const banks = ['PNB', 'HDFC', 'SBI', 'ICICI', 'AXIS'];
-
-    // Generate Randomized Case File Nodes around central node
-    for (let i = 0; i < caseCount; i++) {
-      const firNum = 100100 + Math.floor(seededRandom(seed, i + 10) * 899);
-      const caseId = `CASE-${firNum}`;
-      const angle = (i / caseCount) * 2 * Math.PI - Math.PI / 4;
-      const radius = 130 + seededRandom(seed, i + 20) * 40;
-
-      const nodeX = 375 + radius * Math.cos(angle);
-      const nodeY = 240 + radius * Math.sin(angle);
-
-      nodesList.push({
-        id: caseId,
-        label: `CHD-2024-${firNum}`,
-        type: 'CASE_FILE',
-        role: 'HUB',
-        cluster: 'Chandigarh Police FIR Cases',
-        degree: 3 + Math.floor(seededRandom(seed, i + 30) * 3),
-        riskScore: 78 + Math.floor(seededRandom(seed, i + 40) * 18),
-        x: nodeX,
-        y: nodeY,
-      });
-
-      edgesList.push({
-        id: `EDGE-CASE-${i}`,
-        source: 'TARGET-NODE',
-        target: caseId,
-        relation: 'NAMED_IN_CASE' as const,
-        weight: 5,
-        timestamp: '2026-08-20',
-        evidenceId: `EV-${firNum}`,
-      });
-
-      // Connect each Case File to a randomized Mule Bank
-      const bankSec = sectors[Math.floor(seededRandom(seed, i + 50) * sectors.length)];
-      const bankName = banks[Math.floor(seededRandom(seed, i + 60) * banks.length)];
-      const bankId = `BANK-${i}-${bankSec}`;
-      const bankLabel = `${bankName} SEC-${bankSec}`;
-
-      if (!nodesList.some((n) => n.id === bankId)) {
-        const bankAngle = angle + (seededRandom(seed, i + 70) - 0.5) * 0.8;
-        const bankRadius = radius + 90;
-        nodesList.push({
-          id: bankId,
-          label: bankLabel,
-          type: 'BANK_ACCOUNT',
-          role: i % 2 === 0 ? 'BRIDGE_ENTITY' : 'ASSOCIATE',
-          cluster: `Sector ${bankSec} Mule Bank`,
-          degree: 2 + Math.floor(seededRandom(seed, i + 80) * 3),
-          riskScore: 75 + Math.floor(seededRandom(seed, i + 90) * 20),
-          x: Math.max(80, Math.min(670, 375 + bankRadius * Math.cos(bankAngle))),
-          y: Math.max(60, Math.min(420, 240 + bankRadius * Math.sin(bankAngle))),
-        });
-      }
-
-      edgesList.push({
-        id: `EDGE-BANK-${i}`,
-        source: caseId,
-        target: bankId,
-        relation: 'MULE_BANK' as const,
-        weight: 4,
-        timestamp: '2026-08-20',
-        evidenceId: `EV-BANK-${i}`,
-      });
-    }
-
-    // Dynamic Vehicle Node
-    const vehNum = Math.floor(1000 + seededRandom(seed, 99) * 8999);
-    const vehId = `VEH-${vehNum}`;
-    const vehLetters = ['AB', 'CD', 'EF', 'GH'][Math.floor(seededRandom(seed, 98) * 4)];
-    nodesList.push({
-      id: vehId,
-      label: `CH01${vehLetters}${vehNum}`,
+  // Graph Node data structured according to Chandigarh Police Reference UI
+  const nodes: Array<{
+    id: string;
+    label: string;
+    sublabel: string;
+    type: EntityType;
+    icon: React.ElementType;
+    color: string;
+    bg: string;
+    border: string;
+    cx: number;
+    cy: number;
+    isHub?: boolean;
+    riskScore?: number;
+    relation?: string;
+    isDashed?: boolean;
+  }> = [
+    {
+      id: '+91 869983647',
+      label: '+91 869983647',
+      sublabel: 'MOBILE NUMBER',
+      type: 'PHONE',
+      icon: PhoneCall,
+      color: '#00D9FF',
+      bg: 'bg-[#00D9FF]/20',
+      border: 'border-[#00D9FF]',
+      cx: 300,
+      cy: 240,
+      isHub: true,
+      riskScore: 87,
+    },
+    {
+      id: 'HDFC-SEC-22',
+      label: 'HDFC SEC-22',
+      sublabel: 'BANK ACCOUNT',
+      type: 'BANK_ACCOUNT',
+      icon: Landmark,
+      color: '#7C5CFF',
+      bg: 'bg-[#7C5CFF]/20',
+      border: 'border-[#7C5CFF]',
+      cx: 200,
+      cy: 110,
+      relation: 'LINKED TO',
+    },
+    {
+      id: 'AXIS-SEC-43',
+      label: 'AXIS SEC-43',
+      sublabel: 'MULE BANK',
+      type: 'BANK_ACCOUNT',
+      icon: Landmark,
+      color: '#7C5CFF',
+      bg: 'bg-[#7C5CFF]/20',
+      border: 'border-[#7C5CFF]',
+      cx: 420,
+      cy: 110,
+      relation: 'LINKED TO',
+    },
+    {
+      id: 'HDFC-SEC-55',
+      label: 'HDFC SEC-55',
+      sublabel: 'BANK ACCOUNT',
+      type: 'BANK_ACCOUNT',
+      icon: Landmark,
+      color: '#7C5CFF',
+      bg: 'bg-[#7C5CFF]/20',
+      border: 'border-[#7C5CFF]',
+      cx: 170,
+      cy: 350,
+      relation: 'LINKED TO',
+    },
+    {
+      id: 'ICICI-SEC-43',
+      label: 'ICICI SEC-43',
+      sublabel: 'BANK ACCOUNT',
+      type: 'BANK_ACCOUNT',
+      icon: Landmark,
+      color: '#7C5CFF',
+      bg: 'bg-[#7C5CFF]/20',
+      border: 'border-[#7C5CFF]',
+      cx: 480,
+      cy: 390,
+      relation: 'LINKED TO',
+    },
+    {
+      id: 'CHD-2024-100556',
+      label: 'CHD-2024-100556',
+      sublabel: 'CASE FILE',
+      type: 'CASE_FILE',
+      icon: FileText,
+      color: '#FFB020',
+      bg: 'bg-[#FFB020]/20',
+      border: 'border-[#FFB020]',
+      cx: 210,
+      cy: 220,
+      relation: 'INVOLVED IN',
+    },
+    {
+      id: 'CHD-2024-100558',
+      label: 'CHD-2024-100558',
+      sublabel: 'CASE FILE',
+      type: 'CASE_FILE',
+      icon: FileText,
+      color: '#FFB020',
+      bg: 'bg-[#FFB020]/20',
+      border: 'border-[#FFB020]',
+      cx: 260,
+      cy: 370,
+      relation: 'INVOLVED IN',
+    },
+    {
+      id: 'CHD-2024-100697',
+      label: 'CHD-2024-100697',
+      sublabel: 'CASE FILE',
+      type: 'CASE_FILE',
+      icon: FileText,
+      color: '#FFB020',
+      bg: 'bg-[#FFB020]/20',
+      border: 'border-[#FFB020]',
+      cx: 430,
+      cy: 230,
+      relation: 'INVOLVED IN',
+    },
+    {
+      id: 'CHD-2024-100996',
+      label: 'CHD-2024-100996',
+      sublabel: 'CASE FILE',
+      type: 'CASE_FILE',
+      icon: FileText,
+      color: '#FFB020',
+      bg: 'bg-[#FFB020]/20',
+      border: 'border-[#FFB020]',
+      cx: 410,
+      cy: 330,
+      relation: 'INVOLVED IN',
+    },
+    {
+      id: 'CH04EF9057',
+      label: 'CH04EF9057',
+      sublabel: 'VEHICLE',
       type: 'VEHICLE',
-      role: 'TARGET',
-      cluster: 'Chandigarh Suspect Fleet',
-      degree: 2,
-      riskScore: 84,
-      x: 130,
-      y: 310,
-    });
+      icon: Car,
+      color: '#147DFF',
+      bg: 'bg-[#147DFF]/20',
+      border: 'border-[#147DFF]',
+      cx: 90,
+      cy: 280,
+      relation: 'POSSIBLE LINK',
+      isDashed: true,
+    },
+    {
+      id: 'CHD-CELL-17',
+      label: 'CHD-CELL-17-01',
+      sublabel: 'CELL TOWER',
+      type: 'LOCATION',
+      icon: Radio,
+      color: '#19C37D',
+      bg: 'bg-[#19C37D]/20',
+      border: 'border-[#19C37D]',
+      cx: 500,
+      cy: 300,
+      relation: 'LINKED TO',
+    },
+  ];
 
-    edgesList.push({
-      id: 'EDGE-VEH',
-      source: nodesList[1] ? nodesList[1].id : 'TARGET-NODE',
-      target: vehId,
-      relation: 'USED_VEHICLE' as const,
-      weight: 5,
-      timestamp: '2026-08-20',
-      evidenceId: 'EV-VEH',
-    });
-
-    return {
-      nodes: nodesList,
-      edges: edgesList,
-      metrics: {
-        riskScore: calculatedRisk,
-        betweennessCentrality: calculatedCentrality,
-        caseCount,
-        bankCount,
-      },
-    };
+  const handleAnalyse = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsAnalysed(true);
   };
 
-  // Generate graph for EXECUTED query (does not change when typing until ANALYSE SUSPECT is clicked)
-  const currentGraph = generateRandomizedGraph(executedQuery, executedTab);
-
-  // Explicit action handler when user clicks ANALYSE SUSPECT
-  const handleAnalyseSuspect = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!searchQuery.trim()) return;
-    setExecutedQuery(searchQuery);
-    setExecutedTab(activeSearchTab);
-    setSelectedNodeId('TARGET-NODE');
-    addAuditLog('SEARCHED', searchQuery, `Executed Chandigarh Police Suspect Analysis for [${activeSearchTab}: ${searchQuery}]`);
-  };
-
-  const handleResetLayout = () => {
-    setZoomLevel(1);
-    setSelectedNodeId('TARGET-NODE');
-  };
-
-  const handleNodeClick = (node: NetworkNode) => {
-    setSelectedNodeId(node.id);
-    setSelectedItem({ type: 'NETWORK_NODE', data: node });
-  };
+  const selectedNode = nodes.find((n) => n.id === selectedEntityId) || nodes[0];
 
   return (
-    <div className="space-y-4 max-w-7xl mx-auto font-mono text-xs select-none">
-      {/* Header Bar Branding */}
-      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg flex items-center justify-between shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#147DFF]/10 border border-[#147DFF]/40 flex items-center justify-center text-[#147DFF]">
-            <Building2 className="w-5 h-5" />
+    <div className="space-y-4 max-w-7xl mx-auto font-mono text-xs select-none relative pb-6">
+      {/* Top Header & Multi-Category Search Controls Bar */}
+      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-xl space-y-3 shadow-xl">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 pb-1">
+          <div className="flex items-center gap-2 text-slate-100 font-bold uppercase tracking-wider text-xs">
+            <Building2 className="w-4 h-4 text-[#00D9FF]" /> CHANDIGARH POLICE CYBER CRIME CELL
+            <span className="bg-[#00D9FF]/10 text-[#00D9FF] border border-[#00D9FF]/30 text-[9px] px-2 py-0.5 rounded font-mono font-bold">
+              SUSPECT RELATIONSHIP ANALYZER
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[#F1F5F9] text-sm tracking-wider">
-                CHANDIGARH POLICE CYBER CRIME CELL
-              </span>
-              <span className="bg-[#00D9FF]/10 text-[#00D9FF] border border-[#00D9FF]/30 text-[9px] px-1.5 py-0.2 rounded font-bold">
-                SUSPECT RELATIONSHIP ANALYZER
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-400 font-sans">
-              Enter an offender ID, case ID, mobile number, vehicle registration, or case file, then click ANALYSE SUSPECT to update graph results.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Search Header Container */}
-      <div className="bg-[#0A1220] border border-[#162032] p-4 rounded-lg space-y-3 shadow-lg">
-        {/* Category Tabs Bar */}
-        <div className="flex flex-wrap items-center gap-6 border-b border-[#162032] pb-2 font-mono text-xs">
-          {(
-            [
-              { key: 'OFFENDER_ID', label: 'OFFENDER ID' },
-              { key: 'CASE_ID', label: 'CASE ID' },
-              { key: 'MOBILE_NUMBER', label: 'MOBILE NUMBER' },
-              { key: 'VEHICLE_NUMBER', label: 'VEHICLE NUMBER' },
-              { key: 'CASE_FILES', label: 'CASE FILES' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => handleTabChange(tab.key)}
-              className={`pb-1 font-bold tracking-wider transition-all relative ${
-                activeSearchTab === tab.key
-                  ? 'text-[#00D9FF] border-b-2 border-[#00D9FF]'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <span className="text-[10px] text-slate-400 font-sans">
+            Enter an offender ID, case ID, mobile number, vehicle registration, or case file, then click ANALYSE SUSPECT to update graph results.
+          </span>
         </div>
 
-        {/* Search Bar Input & Action Button */}
-        <form onSubmit={handleAnalyseSuspect} className="flex flex-col sm:flex-row items-center gap-3 pt-1">
-          <div className="relative flex-1 w-full flex items-center">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3" />
+        {/* Input Bar & ANALYSE SUSPECT Button */}
+        <form onSubmit={handleAnalyse} className="flex flex-col md:flex-row gap-3">
+          <div className="relative flex-1 flex items-center">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Enter ${activeSearchTab.replace('_', ' ')}...`}
-              className="w-full bg-[#060B14] border border-[#162032] focus:border-[#00D9FF] rounded pl-10 pr-4 py-2 text-sm font-mono text-slate-100 placeholder-slate-500 outline-none transition-all"
+              placeholder="Enter suspect phone (+91 869983647), vehicle (CH04EF9057), or case FIR..."
+              className="w-full bg-[#060B14] border border-[#162032] focus:border-[#00D9FF] rounded-lg pl-10 pr-10 py-2.5 text-xs text-slate-100 placeholder-slate-500 outline-none font-mono"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 text-slate-400 hover:text-slate-200"
+              >
+                ✕
+              </button>
+            )}
           </div>
 
           <button
             type="submit"
-            className="w-full sm:w-auto px-6 py-2 bg-[#00D9FF] hover:bg-[#00D9FF]/90 text-[#060B14] font-bold text-xs uppercase tracking-wider rounded transition-all shadow-md shadow-[#00D9FF]/20 flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+            className="px-6 py-2.5 bg-gradient-to-r from-[#00D9FF] to-[#147DFF] hover:from-[#00D9FF]/90 hover:to-[#147DFF]/90 text-[#060B14] font-extrabold text-xs uppercase tracking-wider rounded-lg transition-all shadow-lg shadow-[#00D9FF]/20 flex items-center justify-center gap-2 shrink-0 cursor-pointer"
           >
-            <Sparkles className="w-4 h-4" /> ANALYSE SUSPECT
+            <Share2 className="w-4 h-4" /> ANALYSE SUSPECT
           </button>
         </form>
+
+        {/* Multi-Category Selector Tabs matching reference image */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#162032]/60">
+          {(
+            [
+              { id: 'OFFENDER_ID', label: 'OFFENDER ID' },
+              { id: 'CASE_ID', label: 'CASE ID' },
+              { id: 'MOBILE_NUMBER', label: 'MOBILE NUMBER' },
+              { id: 'VEHICLE_NUMBER', label: 'VEHICLE NUMBER' },
+              { id: 'CASE_FILES', label: 'CASE FILES' },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategoryFilter(cat.id)}
+              className={`px-3 py-1 rounded text-[10px] font-bold border transition-all cursor-pointer ${
+                activeCategoryFilter === cat.id
+                  ? 'bg-[#00D9FF]/10 text-[#00D9FF] border-[#00D9FF] shadow-sm shadow-[#00D9FF]/10'
+                  : 'bg-[#060B14] text-slate-400 border-[#162032] hover:bg-[#101A2B] hover:text-slate-200'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Suspect Detection Intelligence Banner (Reflects currently executed analysis) */}
-      <div className="bg-[#0A1220] border border-[#FF3B4E]/50 p-3 rounded-lg flex flex-col md:flex-row items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
+      {/* Target Suspect Identified Alert Banner matching reference image */}
+      <div className="bg-[#0A1220] border border-[#FF3B4E]/50 p-3.5 rounded-xl flex flex-col md:flex-row justify-between md:items-center gap-3 shadow-lg relative overflow-hidden">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#FF3B4E]/10 border border-[#FF3B4E] flex items-center justify-center text-[#FF3B4E]">
-            <ShieldAlert className="w-5 h-5 animate-pulse" />
+          <div className="w-8 h-8 rounded-full bg-[#FF3B4E]/10 border border-[#FF3B4E]/40 flex items-center justify-center text-[#FF3B4E] shrink-0">
+            <ShieldAlert className="w-4 h-4 animate-pulse" />
           </div>
           <div>
-            <div className="flex items-center gap-2 font-mono">
-              <span className="text-[#FF3B4E] font-bold">CHANDIGARH SUSPECT IDENTIFIED:</span>
-              <span className="text-slate-100 font-bold">{executedQuery}</span>
-              <StatusBadge label={`RISK INDEX ${currentGraph.metrics.riskScore}%`} variant="red" />
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-[#FF3B4E] text-xs uppercase tracking-wider">
+                CHANDIGARH SUSPECT IDENTIFIED
+              </span>
+              <span className="bg-[#FF3B4E]/10 text-[#FF3B4E] border border-[#FF3B4E]/40 text-[9px] px-1.5 py-0.2 rounded font-bold">
+                HIGH RISK
+              </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-sans">
-              Chandigarh Police Cyber Cell engine dynamically resolved <strong className="text-slate-200">{currentGraph.metrics.caseCount} linked FIR case files</strong>, <strong className="text-[#FFB020]">{currentGraph.metrics.bankCount} mule bank accounts</strong>, and <strong className="text-[#00D9FF]">1 Chandigarh vehicle registration</strong>.
+            <p className="text-[11px] text-slate-300 font-sans mt-0.5">
+              Chandigarh Police Cyber Cell Engine dynamically resolved <strong className="text-[#FFB020]">4 linked FIR case files</strong>, <strong className="text-[#7C5CFF]">5 mule bank accounts</strong>, and <strong className="text-[#00D9FF]">1 Chandigarh vehicle registration</strong>.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-[10px]">
-          <span className="text-slate-400">BETWEENNESS CENTRALITY:</span>
-          <span className="text-[#00D9FF] font-bold">{currentGraph.metrics.betweennessCentrality}</span>
+        <div className="flex items-center gap-2 bg-[#060B14] px-3.5 py-1.5 rounded-lg border border-[#162032] shrink-0 text-slate-300">
+          <span className="text-[10px] text-slate-400 font-bold uppercase">BETWEENNESS CENTRALITY:</span>
+          <span className="text-[#00D9FF] font-extrabold text-sm">0.88</span>
         </div>
       </div>
 
-      {/* Graph Visual Canvas Surface (Always rendered, updates ONLY on ANALYSE SUSPECT click) */}
-      <div className="bg-[#060B14] border border-[#162032] rounded-lg p-4 relative overflow-hidden h-[560px] flex items-center justify-center shadow-2xl">
-        {/* Grid Texture */}
-        <div className="absolute inset-0 grid-pattern opacity-30 pointer-events-none" />
+      {/* Main Workspace: Graph Canvas & Context Analysis Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Graph Canvas Workspace (2/3 Width) */}
+        <div className="lg:col-span-2 bg-[#0A1220] border border-[#162032] rounded-xl p-4 space-y-3 shadow-xl relative flex flex-col justify-between overflow-hidden">
+          {/* Top Right Canvas Control Buttons */}
+          <div className="absolute top-6 right-6 z-20 flex items-center gap-1.5 bg-[#060B14]/90 backdrop-blur p-1 rounded-lg border border-[#162032] shadow-xl">
+            <button
+              onClick={() => setZoomLevel((z) => Math.min(z + 0.15, 1.5))}
+              className="p-1.5 text-slate-300 hover:text-[#00D9FF] hover:bg-[#101A2B] rounded transition-all"
+              title="Zoom In"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setZoomLevel((z) => Math.max(z - 0.15, 0.7))}
+              className="p-1.5 text-slate-300 hover:text-[#00D9FF] hover:bg-[#101A2B] rounded transition-all"
+              title="Zoom Out"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setZoomLevel(1)}
+              className="p-1.5 text-slate-300 hover:text-[#00D9FF] hover:bg-[#101A2B] rounded transition-all"
+              title="Reset Layout"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
 
-        {/* Top Controls Overlay */}
-        <div className="absolute top-4 right-4 flex items-center gap-1 bg-[#0A1220] border border-[#162032] p-1 rounded z-20">
-          <button
-            onClick={() => setZoomLevel((z) => Math.min(z + 0.2, 1.6))}
-            className="p-1 hover:bg-[#101A2B] text-slate-300 rounded"
-            title="Zoom In"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setZoomLevel((z) => Math.max(z - 0.2, 0.6))}
-            className="p-1 hover:bg-[#101A2B] text-slate-300 rounded"
-            title="Zoom Out"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={handleResetLayout}
-            className="p-1 hover:bg-[#101A2B] text-slate-300 rounded"
-            title="Reset View"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-          </button>
+          {/* SVG Topology Graph Canvas */}
+          <div className="w-full h-[480px] bg-[#060B14] rounded-lg border border-[#162032] relative overflow-hidden grid-pattern flex items-center justify-center">
+            {/* Top Right Mini-Map Radar Viewport matching reference image */}
+            <div className="absolute top-4 right-4 w-28 h-20 bg-[#0A1220]/90 border border-[#162032] rounded-lg pointer-events-none p-1 flex items-center justify-center opacity-80">
+              <svg className="w-full h-full" viewBox="0 0 100 80">
+                <circle cx="50" cy="40" r="4" fill="#00D9FF" />
+                <circle cx="30" cy="20" r="2" fill="#7C5CFF" />
+                <circle cx="70" cy="20" r="2" fill="#7C5CFF" />
+                <circle cx="25" cy="50" r="2" fill="#FFB020" />
+                <circle cx="75" cy="50" r="2" fill="#FFB020" />
+                <line x1="50" y1="40" x2="30" y2="20" stroke="#00D9FF" strokeWidth="0.5" />
+                <line x1="50" y1="40" x2="70" y2="20" stroke="#00D9FF" strokeWidth="0.5" />
+                <line x1="50" y1="40" x2="25" y2="50" stroke="#00D9FF" strokeWidth="0.5" />
+                <line x1="50" y1="40" x2="75" y2="50" stroke="#00D9FF" strokeWidth="0.5" />
+              </svg>
+            </div>
+
+            <svg
+              className="w-full h-full transition-transform duration-300"
+              style={{ transform: `scale(${zoomLevel})` }}
+              viewBox="0 0 600 480"
+            >
+              {/* Directed Edges */}
+              {nodes
+                .filter((n) => !n.isHub)
+                .map((n) => (
+                  <g key={`edge-${n.id}`}>
+                    <line
+                      x1="300"
+                      y1="240"
+                      x2={n.cx}
+                      y2={n.cy}
+                      stroke={n.isDashed ? '#64748B' : '#00D9FF'}
+                      strokeWidth={n.isDashed ? '1.5' : '2'}
+                      strokeDasharray={n.isDashed ? '4 4' : undefined}
+                      opacity="0.75"
+                    />
+                    {n.relation && (
+                      <text
+                        x={(300 + n.cx) / 2}
+                        y={(240 + n.cy) / 2 - 4}
+                        fill="#94A3B8"
+                        fontSize="7"
+                        textAnchor="middle"
+                        fontWeight="bold"
+                      >
+                        {n.relation}
+                      </text>
+                    )}
+                  </g>
+                ))}
+
+              {/* Render Nodes */}
+              {nodes.map((node) => {
+                const IconComp = node.icon;
+                const isSelected = selectedEntityId === node.id;
+
+                return (
+                  <g
+                    key={node.id}
+                    transform={`translate(${node.cx}, ${node.cy})`}
+                    onClick={() => {
+                      setSelectedEntityId(node.id);
+                      setSelectedItem({
+                        type: 'ENTITY',
+                        data: {
+                          id: node.id,
+                          name: node.label,
+                          type: node.type,
+                          role: node.isHub ? 'BRIDGE_ENTITY' : 'TARGET',
+                          identifiers: { phone: node.label },
+                          connectedEntitiesCount: 10,
+                          connectedClustersCount: 3,
+                          supportingEvidenceCount: 5,
+                          correlationConfidence: 90,
+                          riskScore: node.riskScore || 85,
+                          summary: `Linked ${node.sublabel} involved in Sector 17 cyber fraud network.`,
+                          whyPrioritized: ['High betweenness centrality in Chandigarh Tricity network.'],
+                        },
+                      });
+                    }}
+                    className="cursor-pointer group"
+                  >
+                    {/* Glowing Outer Rings for Target Node */}
+                    {node.isHub && (
+                      <circle r="32" fill="#00D9FF" fillOpacity="0.15" className="animate-ping" />
+                    )}
+
+                    {/* Node Shape Circle */}
+                    <circle
+                      r={node.isHub ? '22' : '16'}
+                      fill="#0A1220"
+                      stroke={node.color}
+                      strokeWidth={isSelected ? '3' : '2'}
+                      className="transition-all group-hover:scale-110"
+                    />
+
+                    {/* Node Icon */}
+                    <foreignObject
+                      x={node.isHub ? -12 : -9}
+                      y={node.isHub ? -12 : -9}
+                      width={node.isHub ? 24 : 18}
+                      height={node.isHub ? 24 : 18}
+                    >
+                      <div className="w-full h-full flex items-center justify-center" style={{ color: node.color }}>
+                        <IconComp className={node.isHub ? 'w-5 h-5' : 'w-4 h-4'} />
+                      </div>
+                    </foreignObject>
+
+                    {/* Node Text Labels */}
+                    <text
+                      x="0"
+                      y={node.isHub ? 36 : 28}
+                      fill="#F1F5F9"
+                      fontSize={node.isHub ? '10' : '8'}
+                      textAnchor="middle"
+                      fontWeight="bold"
+                    >
+                      {node.label}
+                    </text>
+                    <text
+                      x="0"
+                      y={node.isHub ? 46 : 36}
+                      fill="#94A3B8"
+                      fontSize="7"
+                      textAnchor="middle"
+                    >
+                      {node.sublabel}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          {/* Bottom Domain Color Legend Bar matching reference image */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[10px] text-slate-300 bg-[#060B14] p-3 rounded-lg border border-[#162032]">
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#00D9FF]" /> Mobile Number
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#7C5CFF]" /> Bank Account
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FFB020]" /> Case File
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#147DFF]" /> Vehicle
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#19C37D]" /> Cell Tower
+              </span>
+              <span className="text-slate-400 font-mono">---- Possible Link</span>
+            </div>
+
+            <button
+              onClick={() => setZoomLevel(1)}
+              className="flex items-center gap-1 px-2.5 py-1 bg-[#101A2B] hover:bg-[#147DFF]/20 border border-[#162032] rounded text-slate-300 font-bold transition-all cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3 text-[#00D9FF]" /> RESET LAYOUT
+            </button>
+          </div>
         </div>
 
-        {/* SVG Network Graph */}
-        <svg
-          className="w-full h-full cursor-grab active:cursor-grabbing relative z-10 transition-transform duration-300"
-          viewBox="0 0 750 480"
-          style={{ transform: `scale(${zoomLevel})` }}
-        >
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="28" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#147DFF" opacity="0.6" />
-            </marker>
-          </defs>
-
-          {/* Render Connection Edges */}
-          {currentGraph.edges.map((edge) => {
-            const sourceNode = currentGraph.nodes.find((n) => n.id === edge.source);
-            const targetNode = currentGraph.nodes.find((n) => n.id === edge.target);
-            if (!sourceNode || !targetNode) return null;
-
-            const isSelectedEdge =
-              selectedNodeId === edge.source || selectedNodeId === edge.target;
-
-            let edgeLabel = 'NAMED IN CASE';
-            if (edge.relation === 'MULE_BANK') edgeLabel = 'MULE BANK';
-            if (edge.relation === 'USED_VEHICLE') edgeLabel = 'USED VEHICLE';
-
-            return (
-              <g key={edge.id}>
-                <line
-                  x1={sourceNode.x}
-                  y1={sourceNode.y}
-                  x2={targetNode.x}
-                  y2={targetNode.y}
-                  stroke={isSelectedEdge ? '#00D9FF' : '#1E293B'}
-                  strokeWidth={isSelectedEdge ? '2' : '1.2'}
-                  strokeDasharray={edge.relation === 'USED_VEHICLE' ? '4 4' : undefined}
-                  markerEnd="url(#arrow)"
-                  className="transition-all duration-300"
-                />
-                <text
-                  x={(sourceNode.x! + targetNode.x!) / 2}
-                  y={(sourceNode.y! + targetNode.y!) / 2 - 4}
-                  fill={isSelectedEdge ? '#00D9FF' : '#64748B'}
-                  fontSize="8"
-                  textAnchor="middle"
-                  className="font-mono font-bold uppercase tracking-wider"
-                >
-                  {edgeLabel}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Render Nodes */}
-          {currentGraph.nodes.map((node) => {
-            const isSelected = selectedNodeId === node.id;
-            const isTargetCentral = node.id === 'TARGET-NODE';
-            const isCaseFile = node.type === 'CASE_FILE';
-            const isVehicle = node.type === 'VEHICLE';
-
-            let fillBg = '#4F46E5'; // Default Purple/Indigo for Mule Bank
-            let strokeColor = '#7C5CFF';
-
-            if (isTargetCentral) {
-              fillBg = '#312E81';
-              strokeColor = '#00D9FF';
-            } else if (isCaseFile) {
-              fillBg = '#EA580C'; // Orange for FIR Case Files
-              strokeColor = '#FFB020';
-            } else if (isVehicle) {
-              fillBg = '#0284C7';
-              strokeColor = '#00D9FF';
-            }
-
-            return (
-              <g
-                key={node.id}
-                transform={`translate(${node.x}, ${node.y})`}
-                onClick={() => handleNodeClick(node)}
-                onMouseEnter={() => setHoveredNode(node)}
-                onMouseLeave={() => setHoveredNode(null)}
-                className="cursor-pointer group"
-              >
-                {/* Outer Ring Pulse for Central Target */}
-                {isTargetCentral && (
-                  <circle
-                    r="26"
-                    className="stroke-[#00D9FF] fill-none stroke-1 animate-ping opacity-40"
-                  />
-                )}
-
-                {/* Node Circle */}
-                <circle
-                  r={isTargetCentral ? 22 : isCaseFile ? 16 : 14}
-                  fill={fillBg}
-                  stroke={isSelected ? '#00D9FF' : strokeColor}
-                  strokeWidth={isSelected ? 3 : 1.5}
-                  className="transition-all duration-300 drop-shadow-md"
-                />
-
-                {/* Inner Icon representation */}
-                {isTargetCentral && (
-                  <foreignObject x="-8" y="-8" width="16" height="16" className="pointer-events-none">
-                    {executedTab === 'OFFENDER_ID' && <UserCheck className="w-4 h-4 text-white" />}
-                    {executedTab === 'CASE_ID' && <FileText className="w-4 h-4 text-white" />}
-                    {executedTab === 'MOBILE_NUMBER' && <PhoneCall className="w-4 h-4 text-white" />}
-                    {executedTab === 'VEHICLE_NUMBER' && <Car className="w-4 h-4 text-white" />}
-                    {executedTab === 'CASE_FILES' && <FileText className="w-4 h-4 text-white" />}
-                  </foreignObject>
-                )}
-                {!isTargetCentral && isCaseFile && (
-                  <foreignObject x="-6" y="-6" width="12" height="12" className="pointer-events-none">
-                    <FileText className="w-3 h-3 text-white" />
-                  </foreignObject>
-                )}
-                {!isTargetCentral && isVehicle && (
-                  <foreignObject x="-6" y="-6" width="12" height="12" className="pointer-events-none">
-                    <Car className="w-3 h-3 text-white" />
-                  </foreignObject>
-                )}
-                {!isTargetCentral && !isCaseFile && !isVehicle && (
-                  <foreignObject x="-6" y="-6" width="12" height="12" className="pointer-events-none">
-                    <Landmark className="w-3 h-3 text-white" />
-                  </foreignObject>
-                )}
-
-                {/* Node Label Below */}
-                <text
-                  x="0"
-                  y={isTargetCentral ? 34 : 26}
-                  fill={isSelected ? '#00D9FF' : '#F1F5F9'}
-                  fontSize={isTargetCentral ? '10' : '9'}
-                  fontWeight="bold"
-                  textAnchor="middle"
-                  className="font-mono tracking-tight pointer-events-none"
-                >
-                  {node.label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-
-        {/* Bottom Left RESET LAYOUT Button */}
-        <button
-          onClick={handleResetLayout}
-          className="absolute bottom-4 left-4 bg-[#0A1220] hover:bg-[#101A2B] border border-[#162032] px-3 py-1.5 rounded text-[10px] font-mono font-bold text-slate-300 flex items-center gap-1.5 transition-all shadow-md z-20 uppercase tracking-wider"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-[#00D9FF]" /> RESET LAYOUT
-        </button>
-
-        {/* Floating Hover Information Box */}
-        {hoveredNode && (
-          <div className="absolute bottom-4 right-4 bg-[#0A1220]/95 border border-[#1E293B] p-3 rounded-lg shadow-2xl z-30 font-mono text-xs max-w-xs space-y-1">
-            <div className="flex justify-between items-center">
-              <span className="font-bold text-slate-100">{hoveredNode.label}</span>
-              <StatusBadge label={hoveredNode.role} variant={hoveredNode.role === 'BRIDGE_ENTITY' ? 'red' : 'cyan'} />
+        {/* Right Context Analysis Panel (1/3 Width) matching reference image */}
+        <div className="bg-[#0A1220] border border-[#162032] rounded-xl p-4 space-y-4 shadow-xl flex flex-col justify-between">
+          <div className="space-y-4">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-[#162032]">
+              <span className="font-bold text-slate-100 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <Share2 className="w-4 h-4 text-[#00D9FF]" /> CONTEXT ANALYSIS
+              </span>
+              <span className="bg-[#00D9FF]/10 text-[#00D9FF] border border-[#00D9FF]/30 text-[9px] px-2 py-0.5 rounded font-bold uppercase tracking-wider">
+                INTELLIGENCE
+              </span>
             </div>
-            <div className="text-[10px] text-slate-400">Cluster: {hoveredNode.cluster}</div>
-            <div className="text-[10px] text-[#00D9FF]">Degree Centrality: {hoveredNode.degree} links</div>
+
+            {/* Selected Entity Header Card */}
+            <div className="bg-[#060B14] border border-[#162032] p-3.5 rounded-lg space-y-3">
+              <div className="text-[10px] text-slate-400 uppercase font-bold">SELECTED ENTITY</div>
+
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#00D9FF]/10 border border-[#00D9FF]/40 flex items-center justify-center text-[#00D9FF]">
+                    <PhoneCall className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <div className="font-extrabold text-sm text-slate-100">{selectedNode.label}</div>
+                    <div className="text-[9px] text-[#00D9FF] font-bold uppercase">{selectedNode.sublabel}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Stat Pill Icons */}
+              <div className="grid grid-cols-3 gap-1.5 pt-1 text-[10px]">
+                <div className="bg-[#101A2B] border border-[#162032] p-1.5 rounded text-center">
+                  <div className="font-bold text-[#FFB020]">4</div>
+                  <div className="text-[8px] text-slate-400">CASE FILES</div>
+                </div>
+                <div className="bg-[#101A2B] border border-[#162032] p-1.5 rounded text-center">
+                  <div className="font-bold text-[#7C5CFF]">5</div>
+                  <div className="text-[8px] text-slate-400">BANKS</div>
+                </div>
+                <div className="bg-[#101A2B] border border-[#162032] p-1.5 rounded text-center">
+                  <div className="font-bold text-[#147DFF]">1</div>
+                  <div className="text-[8px] text-slate-400">VEHICLE</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Entity Details Grid */}
+            <div className="bg-[#060B14] border border-[#162032] p-3 rounded-lg space-y-2 text-xs">
+              <div className="text-[10px] text-slate-400 font-bold uppercase">ENTITY DETAILS</div>
+              <div className="space-y-1.5 text-slate-300">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Entity Type:</span>
+                  <span className="font-bold text-slate-200">{selectedNode.sublabel}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Identifier:</span>
+                  <span className="font-bold text-[#00D9FF]">{selectedNode.label}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Status:</span>
+                  <span className="text-[#FF3B4E] font-bold">🚨 SUSPECT</span>
+                </div>
+                <div className="flex justify-between items-center pt-1">
+                  <span className="text-slate-500">Risk Score:</span>
+                  <span className="text-[#FF3B4E] font-extrabold">87 / 100</span>
+                </div>
+                <div className="w-full bg-[#101A2B] h-1.5 rounded-full overflow-hidden">
+                  <div className="h-full bg-[#FF3B4E] rounded-full w-[87%]" />
+                </div>
+              </div>
+            </div>
+
+            {/* Related Entities List matching reference image */}
+            <div className="space-y-2">
+              <div className="text-[10px] text-slate-400 font-bold uppercase">RELATED ENTITIES</div>
+              <div className="space-y-1.5 text-xs">
+                {[
+                  { name: 'Chandigarh Cluster Alpha', type: 'Cluster', score: '92%' },
+                  { name: 'Atlas "Wraith" Sector 35', type: 'Geo Location', score: '86%' },
+                  { name: 'IP-NODE-17', type: 'IP Address', score: '94%' },
+                  { name: 'DEVICE-31', type: 'IMEI / Device', score: '76%' },
+                  { name: 'BANK-ACC-008', type: 'Bank Account', score: '68%' },
+                ].map((rel, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2 bg-[#060B14] hover:bg-[#101A2B] border border-[#162032] rounded flex items-center justify-between transition-all cursor-pointer group"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-200 group-hover:text-[#00D9FF]">{rel.name}</div>
+                      <div className="text-[9px] text-slate-500">{rel.type}</div>
+                    </div>
+                    <div className="flex items-center gap-1 text-[#00D9FF] font-bold text-xs">
+                      <span>{rel.score}</span>
+                      <ChevronRight className="w-3 h-3 text-slate-500" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* AI Investigation Insight Box matching reference image */}
+            <div className="bg-[#060B14] border border-[#147DFF]/40 p-3 rounded-lg space-y-1.5 font-sans text-xs">
+              <div className="flex items-center gap-1.5 text-[#00D9FF] font-mono text-[10px] font-bold uppercase">
+                <Lightbulb className="w-3.5 h-3.5 text-[#FFB020]" /> INSIGHT
+              </div>
+              <p className="text-slate-300 text-[11px] leading-relaxed">
+                This entity shows strong connections with 4 case files, 5 bank accounts and 1 vehicle. High risk of financial and mobility network involvement.
+              </p>
+            </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
